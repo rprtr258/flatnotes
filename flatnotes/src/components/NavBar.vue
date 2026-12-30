@@ -6,7 +6,7 @@ import Logo from "./Logo.vue";
 import Icon from "../ui/Icon.vue";
 import { vTooltip } from "../ui/tooltip";
 
-const props = withDefaults(
+withDefaults(
   defineProps<{
     showLogo?: boolean;
     darkTheme?: boolean;

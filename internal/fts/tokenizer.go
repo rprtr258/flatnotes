@@ -1,6 +1,7 @@
 package fts
 
 import (
+	"strings"
 	"unicode"
 
 	snowballeng "github.com/kljensen/snowball/english"
@@ -51,12 +52,12 @@ func tokenize(s string) iter.Seq[Term] {
 	}
 }
 
-// analyze analyzes the text and returns a slice of tokens.
-func analyze(text string) iter.Seq[Term] {
+// Analyze Analyzes the text and returns a slice of tokens.
+func Analyze(text string) iter.Seq[Term] {
 	return tokenize(text).
 		Map(func(term Term) Term {
 			// stemmed tokens
-			term.Term = snowballeng.Stem(term.Term, false)
+			term.Term = snowballeng.Stem(strings.ToLower(term.Term), false)
 			return term
 		})
 }

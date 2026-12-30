@@ -1,0 +1,2 @@
+[test]
+preload = ["./flatnotes/vue-test-setup.ts"]

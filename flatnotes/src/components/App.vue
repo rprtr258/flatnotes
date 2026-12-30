@@ -3,6 +3,7 @@ import { ref, watch, onMounted, onUnmounted, nextTick } from "vue";
 import Mousetrap from "mousetrap";
 
 import NavBar from "./NavBar.vue";
+import { Note } from "../classes";
 import Logo from "./Logo.vue";
 import SearchInput from "./SearchInput.vue";
 import OpenModal from "./OpenModal.vue";
@@ -81,15 +82,27 @@ function route(): void {
   }
 }
 
-function navigate(href: string, event?: Event): void {
-  if (event != undefined && (event as MouseEvent).ctrlKey === true) {
+const editor = ref<InstanceType<typeof NoteViewerEditor> | null>(null);
+let navigation = 0;
+let activeURL = location.href;
+
+async function navigate(href: string, event?: Event, pop = false): Promise<void> {
+  if ((event as MouseEvent | undefined)?.ctrlKey) {
     window.open(href);
-  } else {
-    history.pushState(null, "", href);
-    noteTitle.value = null;
-    searchTerm.value = null;
-    route();
+    return;
   }
+  const id = ++navigation;
+  const saved = !editor.value || await editor.value.flush();
+  if (id !== navigation) return;
+  if (!saved) {
+    if (pop) history.pushState(null, "", activeURL);
+    return;
+  }
+  if (!pop) history.pushState(null, "", href);
+  activeURL = location.href;
+  noteTitle.value = null;
+  searchTerm.value = null;
+  route();
 }
 
 function noteDeletedToast(): void {
@@ -116,6 +129,10 @@ function toggleTheme(): void {
 }
 
 function updateNoteTitle(title: string): void {
+  if (location.href === activeURL) {
+    history.replaceState(null, "", new Note(title).href);
+    activeURL = location.href;
+  }
   noteTitle.value = title;
   updateDocumentTitle(title);
 }
@@ -144,7 +161,7 @@ if (storedDarkTheme != null) {
 route();
 
 function onPopState(): void {
-  route();
+  void navigate(location.href, undefined, true);
 }
 
 onMounted(() => {
@@ -217,6 +234,7 @@ onUnmounted(() => {
 
         <!-- Note -->
         <NoteViewerEditor
+          ref="editor"
           v-if="currentView === views.note"
           class="flex-grow-1"
           :title-to-load="noteTitle"

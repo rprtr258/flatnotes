@@ -62,7 +62,7 @@ func (idx *Index[D]) Add(docs ...D) {
 
 	for _, doc := range docs {
 		for fieldName, field := range doc.Fields() {
-			analyze(field.Content)(func(term Term) bool {
+			Analyze(field.Content)(func(term Term) bool {
 				idx.add(fieldName, term.Term, doc.ID(), 1)
 				return true
 			})
@@ -98,9 +98,8 @@ func (idx *Index[D]) Search(query string, tags []string) []Hit {
 	defer idx.mu.RUnlock()
 
 	scores := map[string]float64{}
-	docTags := map[string][]string{}
 
-	queryTokens := analyze(query).Slice()
+	queryTokens := Analyze(query).Slice()
 	for fieldName, field := range fun.Zero[D]().Fields() {
 		for _, token := range queryTokens {
 			for docID, cnt := range idx.InvIndex[fieldName][token.Term] {
@@ -113,12 +112,27 @@ func (idx *Index[D]) Search(query string, tags []string) []Hit {
 		}
 	}
 
+	// Explicit tags are exact, conjunctive filters. A tag-only query
+	// starts from the first tag instead of requiring a free-text hit.
+	for i, tag := range tags {
+		matches := idx.InvIndex["Tags"][tag]
+		if i == 0 && len(queryTokens) == 0 {
+			for id := range matches {
+				scores[id] = 1
+			}
+		}
+		for id := range scores {
+			if matches[id] == 0 {
+				delete(scores, id)
+			}
+		}
+	}
 	return fun.MapToSlice(scores, func(id string, score float64) Hit {
 		return Hit{
 			ID:    id,
 			Score: score,
 			Terms: queryTokens,
-			Tags:  docTags[id],
+			Tags:  tags,
 		}
 	})
 }

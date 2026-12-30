@@ -3,7 +3,6 @@ import type { ApiOptions } from "./types";
 export class ApiError extends Error {
   status: number;
   body: unknown;
-  handled = false;
 
   constructor(status: number, body: unknown) {
     super(`API error ${status}`);

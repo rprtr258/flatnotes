@@ -38,9 +38,7 @@ function getNotes(): void {
     })
     .catch((error) => {
       loadingFailed.value = true;
-      if (!(error as { handled?: boolean }).handled) {
-        eventBus.emit("unhandled-server-error", { error });
-      }
+      eventBus.emit("unhandled-server-error", { error });
     });
 }
 
@@ -61,9 +59,7 @@ function getTags(): void {
     })
     .catch((error) => {
       loadingFailed.value = true;
-      if (!(error as { handled?: boolean }).handled) {
-        eventBus.emit("unhandled-server-error", { error });
-      }
+      eventBus.emit("unhandled-server-error", { error });
     });
 }
 

@@ -1,0 +1,31 @@
+import { Window } from "happy-dom";
+import { compileScript, parse } from "vue/compiler-sfc";
+
+// Vue captures document at import time, so Bun preloads this setup before tests.
+export const browser = new Window({ url: "http://localhost/note/A" });
+for (const key of ["window", "document", "history", "location", "localStorage", "sessionStorage", "HTMLElement", "Element", "SVGElement", "Document", "ShadowRoot", "navigator"]) {
+  Object.defineProperty(globalThis, key, { value: browser[key], configurable: true });
+}
+Bun.plugin({
+  name: "vue-test",
+  setup(build) {
+    build.onLoad({ filter: /\.vue$/ }, async ({ path }) => {
+      if (path.endsWith("/MarkdownEditor.vue")) {
+        return { loader: "js", contents: `
+          import { h } from "vue";
+          export default {
+            props: ["initialValue"], emits: ["change"],
+            methods: { getContent() { return this.$el.value } },
+            mounted() { this.$el.value = this.initialValue },
+            watch: { initialValue(next) { this.$el.value = next } },
+            render() { return h("textarea", { onInput: () => this.$emit("change") }) }
+          }` };
+      }
+      if (!/\/(App|NoteViewerEditor)\.vue$/.test(path)) {
+        return { loader: "js", contents: "export default { render: () => null }" };
+      }
+      const { descriptor } = parse(await Bun.file(path).text(), { filename: path });
+      return { loader: "ts", contents: compileScript(descriptor, { id: path, inlineTemplate: true }).content };
+    });
+  },
+});
