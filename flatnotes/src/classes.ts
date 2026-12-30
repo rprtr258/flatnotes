@@ -1,5 +1,5 @@
-import { basePaths } from "./constants";
-import type { SearchResultModel } from "./types";
+import {basePaths} from "./constants";
+import type {SearchResultModel} from "./types";
 
 export class Note {
   title: string;

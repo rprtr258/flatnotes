@@ -8,6 +8,7 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY tsconfig.json vite.config.ts ./
 COPY flatnotes ./flatnotes
+RUN bun run typecheck
 RUN bun run build
 COPY go.mod go.sum ./
 RUN go mod download

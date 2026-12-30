@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { ref, watch, nextTick } from "vue";
+import {ref, watch, nextTick} from "vue";
 import Modal from "../ui/Modal.vue";
 import Icon from "../ui/Icon.vue";
 import api from "../api";
-import { SearchResult } from "../classes";
-import { eventBus } from "../eventBus";
-import type { SearchResultModel } from "../types";
+import {SearchResult} from "../classes";
+import {eventBus} from "../eventBus";
+import type {SearchResultModel} from "../types";
 
 const props = defineProps<{ modelValue: boolean }>();
 

@@ -1,8 +1,8 @@
-import { expect, test } from "bun:test";
-import { markdown } from "@codemirror/lang-markdown";
-import { EditorState } from "@codemirror/state";
-import { syntaxTree } from "@codemirror/language";
-import { GFM } from "@lezer/markdown";
+import {expect, test} from "bun:test";
+import {markdown} from "@codemirror/lang-markdown";
+import {EditorState} from "@codemirror/state";
+import {syntaxTree} from "@codemirror/language";
+import {GFM} from "@lezer/markdown";
 
 const md = markdown({ addKeymap: true, extensions: [GFM] });
 

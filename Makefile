@@ -13,6 +13,7 @@ watch:
 .PHONY: frontend
 frontend:
 	bun install --frozen-lockfile
+	bun run typecheck
 	bun run build
 
 .PHONY: lint

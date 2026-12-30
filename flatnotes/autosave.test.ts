@@ -1,9 +1,9 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
-import { browser } from "./vue-test-setup";
-import { createApp } from "vue";
+import {afterEach, beforeEach, expect, test} from "bun:test";
+import {browser} from "./vue-test-setup";
+import {createApp} from "vue";
 import App from "./src/components/App.vue";
-import { resolveConfirm } from "./src/composables/useModal";
-import { eventBus } from "./src/eventBus";
+import {resolveConfirm} from "./src/composables/useModal";
+import {eventBus} from "./src/eventBus";
 
 const settle = () => Bun.sleep(0);
 let app: ReturnType<typeof createApp>;

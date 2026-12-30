@@ -1,7 +1,7 @@
-import type { Extension, EditorState } from "@codemirror/state";
-import { Decoration, type DecorationSet } from "@codemirror/view";
-import { syntaxTree } from "@codemirror/language";
-import { decoratorStateField, invisibleDecoration, isCursorInRange } from "../util";
+import type {Extension, EditorState} from "@codemirror/state";
+import {Decoration, type DecorationSet} from "@codemirror/view";
+import {syntaxTree} from "@codemirror/language";
+import {decoratorStateField, invisibleDecoration, isCursorInRange} from "../util";
 
 const MARK_CLASS: Record<string, string> = {
   Emphasis: "sb-em",

@@ -1,6 +1,6 @@
-import { defineConfig } from "vite";
+import {defineConfig} from "vite";
 import vue from "@vitejs/plugin-vue";
-import { fileURLToPath, URL } from "node:url";
+import {fileURLToPath, URL} from "node:url";
 
 // Backend serves flatnotes/dist/index.html (SPA) and flatnotes/dist/ statically,
 // so Vite root is flatnotes/ and output goes to flatnotes/dist.

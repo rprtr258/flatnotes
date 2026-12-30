@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { computed } from "vue";
+import {computed} from "vue";
 import * as constants from "../constants";
-import { eventBus } from "../eventBus";
+import {eventBus} from "../eventBus";
 import Logo from "./Logo.vue";
 import Icon from "../ui/Icon.vue";
-import { vTooltip } from "../ui/tooltip";
+import {vTooltip} from "../ui/tooltip";
 
 withDefaults(
   defineProps<{

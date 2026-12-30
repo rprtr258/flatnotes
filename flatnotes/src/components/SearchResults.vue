@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted } from "vue";
+import {ref, computed, watch, onMounted} from "vue";
 import * as constants from "../constants";
 import * as helpers from "../helpers";
-import { eventBus } from "../eventBus";
+import {eventBus} from "../eventBus";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import SearchInput from "./SearchInput.vue";
 import Icon from "../ui/Icon.vue";
-import { vTooltip } from "../ui/tooltip";
-import { SearchResult } from "../classes";
+import {vTooltip} from "../ui/tooltip";
+import {SearchResult} from "../classes";
 import api from "../api";
-import type { SearchResultModel } from "../types";
+import type {SearchResultModel} from "../types";
 
 const props = defineProps<{ searchTerm: string | null }>();
 

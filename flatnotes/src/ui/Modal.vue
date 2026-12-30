@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { watch, nextTick, ref } from "vue";
+import {watch, nextTick, ref} from "vue";
 
 const props = withDefaults(
   defineProps<{

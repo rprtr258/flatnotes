@@ -1,14 +1,14 @@
-import { Facet, type Extension, type EditorState } from "@codemirror/state";
+import {Facet, type Extension, type EditorState} from "@codemirror/state";
 import {
   Decoration,
   EditorView,
   WidgetType,
   type DecorationSet,
 } from "@codemirror/view";
-import { syntaxTree } from "@codemirror/language";
-import type { SyntaxNode, SyntaxNodeRef } from "@lezer/common";
-import { eventBus } from "../../eventBus";
-import { decoratorStateField, isCursorInRange } from "../util";
+import {syntaxTree} from "@codemirror/language";
+import type {SyntaxNode, SyntaxNodeRef} from "@lezer/common";
+import {eventBus} from "../../eventBus";
+import {decoratorStateField, isCursorInRange} from "../util";
 
 // Lezer child node names (verified in node_modules/@lezer/markdown):
 //   Link, Image  -> container nodes

@@ -1,4 +1,4 @@
-import { createApp } from "vue";
+import {createApp} from "vue";
 import "./global.scss";
 import App from "./components/App.vue";
 

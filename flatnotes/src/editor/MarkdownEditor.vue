@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted, onBeforeUnmount, watch } from "vue";
-import { EditorState, Compartment } from "@codemirror/state";
+import {ref, onMounted, onBeforeUnmount, watch} from "vue";
+import {EditorState, Compartment} from "@codemirror/state";
 import {
   EditorView,
   keymap,
@@ -8,18 +8,18 @@ import {
   drawSelection,
   highlightActiveLine,
 } from "@codemirror/view";
-import { history, defaultKeymap, historyKeymap } from "@codemirror/commands";
-import { searchKeymap } from "@codemirror/search";
+import {history, defaultKeymap, historyKeymap} from "@codemirror/commands";
+import {searchKeymap} from "@codemirror/search";
 import {
   syntaxHighlighting,
   HighlightStyle,
 } from "@codemirror/language";
-import { tags } from "@lezer/highlight";
-import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
-import { languages } from "@codemirror/language-data";
-import { GFM } from "@lezer/markdown";
-import { noteTitleFacet } from "./plugins/link";
-import { cleanPlugins } from "./clean";
+import {tags} from "@lezer/highlight";
+import {markdown, markdownLanguage} from "@codemirror/lang-markdown";
+import {languages} from "@codemirror/language-data";
+import {GFM} from "@lezer/markdown";
+import {noteTitleFacet} from "./plugins/link";
+import {cleanPlugins} from "./clean";
 import "./editor.scss";
 
 const props = defineProps<{

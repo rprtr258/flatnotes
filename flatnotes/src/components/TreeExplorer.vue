@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, nextTick, type ComponentPublicInstance } from "vue";
-import { eventBus } from "../eventBus";
+import {ref, computed, onMounted, watch, nextTick, type ComponentPublicInstance} from "vue";
+import {eventBus} from "../eventBus";
 import Icon from "../ui/Icon.vue";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import api from "../api";
-import type { SearchResultModel } from "../types";
+import type {SearchResultModel} from "../types";
 
 const props = defineProps<{ activeTitle: string | null }>();
 

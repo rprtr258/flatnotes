@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from "vue";
+import {ref, computed, onMounted} from "vue";
 import * as constants from "../constants";
-import { eventBus } from "../eventBus";
+import {eventBus} from "../eventBus";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import Icon from "../ui/Icon.vue";
-import { vTooltip } from "../ui/tooltip";
+import {vTooltip} from "../ui/tooltip";
 import api from "../api";
-import type { NoteTodos } from "../types";
+import type {NoteTodos} from "../types";
 
 const loading = ref(true);
 const failed = ref(false);
