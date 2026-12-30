@@ -228,18 +228,11 @@ func Run(ctx context.Context, cfg config.Config) error {
 	app.Use(fiberzerolog.New(fiberzerolog.Config{
 		Logger: &log.Logger,
 	}))
-	// app.Use(swagger.New(swagger.Config{
-	// 	BasePath: "/",
-	// 	FilePath: "./swagger.json", // FUCK YOU I DONT WANT TO WRITE COMMENTS AND GENERATE SHIT
-	// 	Path:     "docs",
-	// 	Title:    "Fiber API documentation",
-	// }))
 
 	appLogic, err := internal.New(cfg.DataPath)
 	if err != nil {
 		return fmt.Errorf("NewFlatnotes: %w", err)
 	}
-	// defer flatnotes.index.Close()
 
 	setupApp(app, cfg, appLogic)
 

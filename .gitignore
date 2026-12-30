@@ -6,3 +6,4 @@ main
 profile.out
 .cache/
 flatnotes/dist/
+/coverage.html

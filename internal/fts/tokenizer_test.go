@@ -1,31 +1,13 @@
 package fts
 
-// import (
-// 	"testing"
+import (
+	"testing"
 
-// 	"github.com/stretchr/testify/require"
-// )
+	"github.com/stretchr/testify/require"
+)
 
-// func TestTokenizer(t *testing.T) {
-// 	for _, test := range []struct {
-// 		text   string
-// 		tokens []string
-// 	}{
-// 		{
-// 			text:   "",
-// 			tokens: []string{},
-// 		},
-// 		{
-// 			text:   "a",
-// 			tokens: []string{"a"},
-// 		},
-// 		{
-// 			text:   "small wild,cat!",
-// 			tokens: []string{"small", "wild", "cat"},
-// 		},
-// 	} {
-// 		t.Run(test.text, func(st *testing.T) {
-// 			require.EqualValues(st, test.tokens, tokenize(test.text))
-// 		})
-// 	}
-// }
+func TestTokenByteOffsets(t *testing.T) {
+	t.Parallel()
+	require.Empty(t, tokenize("").Slice())
+	require.Equal(t, []Term{{Term: "猫", I: 0, J: 3}, {Term: "cat2", I: 5, J: 9}}, tokenize("猫, cat2").Slice())
+}

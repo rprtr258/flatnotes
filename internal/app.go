@@ -6,9 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"html"
-	"io/fs"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -30,7 +28,7 @@ var (
 )
 
 var (
-	_reTags       = regexp.MustCompile(`(?:^|\s)#([\p{L}\p{M}\p{N}_]+)`) // TODO: get from metadata
+	_reTags       = regexp.MustCompile(`(?:^|\s)#([\p{L}\p{M}\p{N}_]+)`)
 	_reCodeblocks = regexp.MustCompile("`{1,3}.*?`{1,3}" /*, re.DOTALL*/)
 )
 
@@ -53,10 +51,6 @@ func isValidTitle(title string) bool {
 	return true
 }
 
-// Similar to re.sub but returns a tuple of:
-//
-// - `string` with matches removed
-// - list of matches
 func reExtract(re *regexp.Regexp, s string) (string, []string) {
 	text := re.ReplaceAllLiteralString(s, " ")
 	matches := re.FindAllStringSubmatch(s, -1)
@@ -65,10 +59,6 @@ func reExtract(re *regexp.Regexp, s string) (string, []string) {
 	}, matches...)
 }
 
-// Strip tags from the given content and return a tuple consisting of:
-//
-// - The content without the tags.
-// - A set of tags converted to lowercase.
 func extractTags(content string) (string, set.Set[string]) {
 	contentExCodeblock := _reCodeblocks.ReplaceAllLiteralString(content, "")
 	_, tags := reExtract(_reTags, contentExCodeblock)
@@ -85,9 +75,10 @@ type App struct {
 	mu    sync.Mutex
 	Dir   string
 	Index *fts.Index[NoteDocument]
-	// all Notes
 	Notes map[string]NoteDocument
 }
+
+func (app *App) store() noteStore { return noteStore{dir: app.Dir} }
 
 func New(dir string) (*App, error) {
 	if stat, err := os.Stat(dir); err != nil {
@@ -102,7 +93,6 @@ func New(dir string) (*App, error) {
 		Notes: map[string]NoteDocument{},
 	}
 
-	// for now loaded from fs on startup
 	start := time.Now()
 	log.Info().Msg("started initial indexing")
 	if err := res.updateIndex(); err != nil {
@@ -121,7 +111,7 @@ type SearchResult struct {
 }
 
 func (app *App) newSearchResult(hit fts.Hit) (SearchResult, error) {
-	note, err := app.getNote(hit.ID)
+	note, err := app.store().getNote(hit.ID)
 	if err != nil {
 		return SearchResult{}, fmt.Errorf("get note %q: %w", hit.ID, err)
 	}
@@ -182,124 +172,6 @@ func (app *App) DebugIndex() ([]byte, error) {
 	app.mu.Lock()
 	defer app.mu.Unlock()
 	return json.Marshal(app.Index)
-}
-
-func (app *App) getNote(title string) (Note, error) {
-	if !isValidTitle(title) {
-		return Note{}, ErrTitleInvalid
-	}
-	note := Note{Title: title, NotesDir: app.Dir}
-	if _, err := note.LastModified(); err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return Note{}, ErrNotFound
-		}
-		return Note{}, err
-	}
-	return note, nil
-}
-
-// Return a list containing a Note object for every markdown file in the
-// notes directory, including those in nested subdirectories.
-func (app *App) getNotes() ([]Note, error) {
-	res := []Note{}
-	err := filepath.WalkDir(app.Dir, func(path string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		if !d.Type().IsRegular() {
-			return nil
-		}
-		if !strings.HasSuffix(path, _markdownExt) {
-			return nil
-		}
-		rel, err := filepath.Rel(app.Dir, path)
-		if err != nil {
-			return fmt.Errorf("rel path %q: %w", path, err)
-		}
-		title := filepath.ToSlash(strings.TrimSuffix(rel, _markdownExt))
-		if !isValidTitle(title) {
-			return nil
-		}
-		note, err := app.getNote(title)
-		if err != nil {
-			return fmt.Errorf("new note %q: %w", title, err)
-		}
-		res = append(res, note)
-		return nil
-	})
-	if err != nil {
-		return nil, fmt.Errorf("walk: %w", err)
-	}
-	return res, nil
-}
-
-// Synchronize the index with the notes directory.
-// TODO: optimize
-func (app *App) updateIndex() error {
-	indexed := set.New[string](0)
-	docs := []NoteDocument{}
-	for id, doc := range app.Notes {
-		idxFilename := id + _markdownExt
-		idxFilepath := filepath.Join(app.Dir, idxFilename)
-		if _, err := os.Stat(idxFilepath); os.IsNotExist(err) {
-			// Delete missing
-			app.Index.Delete(id)
-			delete(app.Notes, id)
-			log.Info().Str("id", id).Msg("removed from index")
-		} else if stat, err := os.Stat(idxFilepath); err == nil && !stat.ModTime().Equal(doc.Modtime) {
-			note, err := app.getNote(id)
-			if err != nil {
-				return fmt.Errorf("get note %q: %w", id, err)
-			}
-
-			doc, err := toDocument(note)
-			if err != nil {
-				return fmt.Errorf("get document, %q: %w", note.Title, err)
-			}
-
-			docs = append(docs, doc)
-
-			// Update modified
-			log.Info().Str("id", id).Msg("updated")
-
-			indexed.Add(id)
-		} else {
-			// Ignore already indexed
-			indexed.Add(id)
-		}
-	}
-
-	// Add new
-	notes, err := app.getNotes()
-	if err != nil {
-		return fmt.Errorf("get notes: %w", err)
-	}
-
-	for _, note := range notes {
-		if indexed.Contains(note.Title) {
-			continue
-		}
-
-		doc, err := toDocument(note)
-		if err != nil {
-			return fmt.Errorf("get document, %q: %w", note.Title, err)
-		}
-
-		docs = append(docs, doc)
-		log.Info().Str("title", note.Title).Msg("added to index")
-	}
-
-	for _, doc := range docs {
-		if _, exists := app.Notes[doc.ID()]; exists {
-			app.Index.Delete(doc.ID())
-		}
-	}
-	app.Index.Add(docs...)
-	for _, doc := range docs {
-		app.Notes[doc.ID()] = doc
-	}
-
-	return nil
 }
 
 // Return a list of all indexed tags.
@@ -484,7 +356,7 @@ func (app *App) GetNote(title string) (NoteContentResponseModel, error) {
 	app.mu.Lock()
 	defer app.mu.Unlock()
 
-	note, err := app.getNote(title)
+	note, err := app.store().getNote(title)
 	if err != nil {
 		return NoteContentResponseModel{}, err
 	}
@@ -535,7 +407,7 @@ func (app *App) UpdateNote(title string, data NotePatchModel) (NoteContentRespon
 	app.mu.Lock()
 	defer app.mu.Unlock()
 
-	previous, err := app.getNote(title)
+	previous, err := app.store().getNote(title)
 	if err != nil {
 		return NoteContentResponseModel{}, err
 	}
@@ -573,7 +445,7 @@ func (app *App) DeleteNote(title string) error {
 	app.mu.Lock()
 	defer app.mu.Unlock()
 
-	note, err := app.getNote(title)
+	note, err := app.store().getNote(title)
 	if err != nil {
 		return err
 	}

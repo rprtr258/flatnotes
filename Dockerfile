@@ -15,14 +15,11 @@ COPY ./ ./
 RUN go build -o /app ./cmd/main.go
 
 FROM debian:12.2
-ENV PUID=1000
-ENV PGID=1000
 ENV FLATNOTES_PATH=/data
 RUN mkdir -p ${FLATNOTES_PATH}
 RUN apt update && \
   rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-# COPY flatnotes ./flatnotes
 COPY --from=build /build/flatnotes/dist ./flatnotes/dist
 COPY --from=build /app ./app
 VOLUME /data

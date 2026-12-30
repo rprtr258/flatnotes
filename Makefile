@@ -12,7 +12,7 @@ watch:
 
 .PHONY: frontend
 frontend:
-	PATH="/home/linuxbrew/.linuxbrew/lib/node_modules/npm/bin/node-gyp-bin:$$PATH" bun i
+	bun install --frozen-lockfile
 	bun run build
 
 .PHONY: lint
@@ -25,7 +25,8 @@ format:
 
 .PHONY: test
 test:
-	go test -coverprofile=profile.out -coverpkg=github.com/rprtr258/flatnotes/internal/goldmark,github.com/rprtr258/flatnotes/internal/goldmark/ast,github.com/rprtr258/flatnotes/internal/goldmark/extension,github.com/rprtr258/flatnotes/internal/goldmark/extension/ast,github.com/rprtr258/flatnotes/internal/goldmark/parser,github.com/rprtr258/flatnotes/internal/goldmark/renderer,github.com/rprtr258/flatnotes/internal/goldmark/renderer/html,github.com/rprtr258/flatnotes/internal/goldmark/text,github.com/rprtr258/flatnotes/internal/goldmark/util ./...
+	go test -coverprofile=profile.out -coverpkg=./internal/... ./...
 
+.PHONY: cov
 cov: test
-	go tool cover -html=profile.out
+	go tool cover -html=profile.out -o coverage.html
