@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, watch, onMounted, onBeforeUnmount } from "vue";
+import { ref, watch, onMounted, onBeforeUnmount } from "vue";
 import * as constants from "../constants";
 import { eventBus } from "../eventBus";
 import LoadingIndicator from "./LoadingIndicator.vue";
@@ -14,7 +14,6 @@ import type { NoteContentResponseModel } from "../types";
 const props = withDefaults(
   defineProps<{
     titleToLoad?: string | null;
-    authType?: string | null;
   }>(),
   {
     titleToLoad: null,
@@ -33,10 +32,6 @@ const noteLoadFailedIcon = ref<string | null>(null);
 const noteLoadFailedMessage = ref("Failed to load Note");
 
 const markdownEditor = ref<{ getContent: () => string } | null>(null);
-
-const canModify = computed(
-  () => props.authType != null && props.authType !== constants.authTypes.readOnly,
-);
 
 function loadNote(title: string): void {
   noteLoadFailed.value = false;
@@ -279,7 +274,6 @@ onBeforeUnmount(() => {
           type="text"
           class="h2 title-input flex-grow-1"
           v-model="titleInput"
-          :readonly="!canModify"
           placeholder="Title"
           @input="scheduleSave"
         />
@@ -288,7 +282,6 @@ onBeforeUnmount(() => {
         <div class="d-flex">
           <!-- Delete -->
           <button
-            v-if="canModify"
             type="button"
             class="bttn"
             @click="deleteNote"
@@ -297,7 +290,7 @@ onBeforeUnmount(() => {
           </button>
 
           <!-- Cancel -->
-          <button v-if="canModify" type="button" class="bttn" @click="confirmCancelNote">
+          <button type="button" class="bttn" @click="confirmCancelNote">
             <Icon name="arrow-return-left" /> Cancel
           </button>
         </div>
@@ -307,7 +300,6 @@ onBeforeUnmount(() => {
       <div class="note flex-grow-1">
         <MarkdownEditor
           :initial-value="initialContent ?? ''"
-          :read-only="!canModify"
           :note-title="currentNote?.title ?? ''"
           ref="markdownEditor"
           @change="scheduleSave"

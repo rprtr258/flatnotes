@@ -1,8 +1,3 @@
-export type TokenResponse = {
-  access_token: string,
-  token_type: string,
-};
-
 export type NoteResponse = {
   title: string,
   lastModified: number,
@@ -19,10 +14,6 @@ export type SearchResultModel = {
   titleHighlights: string | null,
   contentHighlights: string | null,
   tagMatches: string[] | null,
-};
-
-export type ConfigResponse = {
-  authType: string,
 };
 
 export type TodoItem = {

@@ -3,7 +3,6 @@ import { ref, watch, onMounted, onUnmounted, nextTick } from "vue";
 import Mousetrap from "mousetrap";
 
 import NavBar from "./NavBar.vue";
-import Login from "./Login.vue";
 import Logo from "./Logo.vue";
 import SearchInput from "./SearchInput.vue";
 import OpenModal from "./OpenModal.vue";
@@ -19,21 +18,16 @@ import ConfirmModal from "../ui/ConfirmModal.vue";
 
 import * as constants from "../constants.js";
 import * as helpers from "../helpers.js";
-import { clearToken } from "../tokenStorage.js";
 import { eventBus } from "../eventBus.js";
-import api from "../api.js";
-import type { ConfigResponse } from "../types.js";
 import { toast } from "../composables/useToast.js";
 
 const views = {
-  login: 0,
   home: 1,
   note: 2,
   search: 3,
   todos: 4,
 } as const;
 
-const authType = ref<string | null>(null);
 const currentView = ref<number>(views.home);
 const noteTitle = ref<string | null>(null);
 const searchTerm = ref<string | null>(null);
@@ -84,9 +78,6 @@ function route(): void {
     noteTitle.value = decodeURIComponent(path.slice(2).join("/"));
     updateDocumentTitle(noteTitle.value);
     currentView.value = views.note;
-  } else if (basePath === constants.basePaths.login) {
-    updateDocumentTitle("Log In");
-    currentView.value = views.login;
   }
 }
 
@@ -101,23 +92,6 @@ function navigate(href: string, event?: Event): void {
   }
 }
 
-function loadConfig(): void {
-  api<ConfigResponse>("/api/config")
-    .then((response) => {
-      authType.value = response.authType;
-    })
-    .catch((error) => {
-      if (!(error as { handled?: boolean }).handled) {
-        unhandledServerErrorToast(error);
-      }
-    });
-}
-
-function logout(): void {
-  clearToken();
-  navigate(constants.basePaths.login);
-}
-
 function noteDeletedToast(): void {
   toast("Note deleted ✓", { variant: "success" });
 }
@@ -126,7 +100,7 @@ function openSearch(): void {
   if (([views.home, views.search] as number[]).includes(currentView.value)) {
     focusSearchInput();
     eventBus.emit("highlight-search-input");
-  } else if (currentView.value !== views.login) {
+  } else {
     searchModalOpen.value = true;
   }
 }
@@ -156,13 +130,9 @@ Mousetrap.bind("ctrl+shift+f", () => {
 });
 
 Mousetrap.bind("ctrl+k", () => {
-  if (currentView.value !== views.login) {
-    openModalOpen.value = true;
-  }
+  openModalOpen.value = true;
   return false;
 });
-
-loadConfig();
 
 const storedDarkTheme = localStorage.getItem("darkTheme");
 if (storedDarkTheme != null) {
@@ -203,21 +173,15 @@ onUnmounted(() => {
 
     <!-- Nav Bar -->
     <NavBar
-      v-if="currentView !== views.login"
       class="w-100 mb-5"
       :show-logo="currentView !== views.home"
-      :auth-type="authType"
       :dark-theme="darkTheme"
-      @logout="logout()"
       @toggle-theme="toggleTheme()"
       @search="openSearch()"
     ></NavBar>
 
-    <!-- Login -->
-    <Login v-if="currentView === views.login" class="flex-grow-1" :auth-type="authType"></Login>
-
     <!-- Main layout: sidebar + content -->
-    <div v-else class="d-flex flex-row flex-grow-1 main-layout">
+    <div class="d-flex flex-row flex-grow-1 main-layout">
       <TreeExplorer
         class="sidebar d-none d-md-flex"
         :active-title="noteTitle"
@@ -230,7 +194,7 @@ onUnmounted(() => {
         >
           <Logo class="mb-3" />
           <SearchInput :initial-value="searchTerm ?? undefined" class="search-input mb-4" />
-          <div v-if="authType != null && authType !== constants.authTypes.readOnly">
+          <div>
             <RecentlyModified class="recently-modified" :max-notes="5" />
           </div>
         </div>
@@ -256,7 +220,6 @@ onUnmounted(() => {
           v-if="currentView === views.note"
           class="flex-grow-1"
           :title-to-load="noteTitle"
-          :auth-type="authType"
           @note-deleted="noteDeletedToast"
         ></NoteViewerEditor>
       </div>

@@ -1,42 +1,22 @@
 import * as process from "process";
 
-const host = "localhost:8080";
+const host = "http://localhost:8080";
 
-const get_token = await fetch(`${host}/api/token`, {
-  method: "POST",
-  body: JSON.stringify({
-    "username": "user",
-    "password": "pass"
-  }),
-});
-const TOKEN = (await get_token.json()).access_token;
-
-switch (process.argv[1]) {
-  case "token":
-    console.log(TOKEN);
+switch (process.argv[2]) {
   case "search-all": {
-    const result = await fetch(`${host}/api/search?term=*`, {
-      headers: {
-        Authorization: `Bearer ${TOKEN}`,
-      },
-    });
+    const result = await fetch(`${host}/api/search?term=*`);
     console.log(await result.json());
+    break;
   }
   case "search-term": {
-    const result = await fetch(`${host}/api/search?term=play`, {
-      headers: {
-        Authorization: `Bearer ${TOKEN}`,
-      },
-    });
+    const result = await fetch(`${host}/api/search?term=play`);
     console.log(await result.json());
+    break;
   }
   case "tags": {
-    const result = await fetch(`${host}/api/tags`, {
-      headers: {
-        Authorization: `Bearer ${TOKEN}`,
-      },
-    });
+    const result = await fetch(`${host}/api/tags`);
     console.log(await result.json());
+    break;
   }
   default:
     console.log("unknown command");
