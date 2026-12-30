@@ -1,6 +1,5 @@
 export const basePaths = {
   home:  "/",
-  login: "/login",
   note:  "/note",
   search: "/search",
   new:   "/new",
@@ -9,7 +8,6 @@ export const basePaths = {
 
 export const params = {
   searchTerm:     "term",
-  redirect:       "redirect",
   showHighlights: "showHighlights",
   sortBy:         "sortBy",
 } as const;
@@ -25,12 +23,4 @@ export const searchSortOptions = {
   lastModified: 2,
 } as const;
 
-export const authTypes = {
-  none:     "none",
-  readOnly: "read_only",
-  password: "password",
-  totp:     "totp",
-} as const;
-
-export type AuthType = (typeof authTypes)[keyof typeof authTypes];
 export type SearchSortOption = (typeof searchSortOptions)[keyof typeof searchSortOptions];

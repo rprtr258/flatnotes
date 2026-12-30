@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"os/signal"
 	"syscall"
@@ -15,12 +14,7 @@ import (
 )
 
 func run(ctx context.Context) error {
-	cfg, err := config.New()
-	if err != nil {
-		return fmt.Errorf("read config: %w", err)
-	}
-
-	return infra.Run(ctx, cfg)
+	return infra.Run(ctx, config.New())
 }
 
 func main() {

@@ -2,7 +2,6 @@ package infra
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -36,75 +35,7 @@ var (
 	}
 )
 
-func authenticate(cfg config.Config) func(*fiber.Ctx) error {
-	if fun.Contains(cfg.AuthType, config.AuthTypeNone, config.AuthTypeReadOnly) {
-		return func(c *fiber.Ctx) error {
-			return c.Next()
-		}
-	}
-
-	return func(c *fiber.Ctx) error {
-		authorizationHeaders := c.GetReqHeaders()[fiber.HeaderAuthorization]
-		if err := func() error {
-			if len(authorizationHeaders) != 1 {
-				return errors.New("missing Authorization header")
-			}
-
-			token, ok := strings.CutPrefix(authorizationHeaders[0], "Bearer ")
-			if !ok {
-				return errors.New("invalid token in Authorization header")
-			}
-
-			if err := validateToken(cfg, token); err != nil {
-				return fmt.Errorf("validate token: %w", err)
-			}
-
-			return nil
-		}(); err != nil {
-			return fiber.NewError(fiber.StatusUnauthorized, err.Error())
-		}
-
-		return c.Next()
-	}
-}
-
-// validateToken, but reads the token from the "token" cookie instead of the
-// Authorization header. Used by the /attachments route, which <img> tags load
-// via GET (they cannot send a Bearer header, but they do send same-origin
-// cookies — see tokenStorage.ts, which scopes the cookie to /attachments).
-func authenticateCookie(cfg config.Config) func(*fiber.Ctx) error {
-	if fun.Contains(cfg.AuthType, config.AuthTypeNone, config.AuthTypeReadOnly) {
-		return func(c *fiber.Ctx) error {
-			return c.Next()
-		}
-	}
-
-	return func(c *fiber.Ctx) error {
-		if err := validateToken(cfg, c.Cookies("token")); err != nil {
-			return fiber.NewError(fiber.StatusUnauthorized, err.Error())
-		}
-		return c.Next()
-	}
-}
-
 func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
-	// totp = (
-	//     pyotp.TOTP(config.totp_key) if config.auth_type == AuthType.TOTP else None
-	// )
-	lastUsedTotp := ""
-
-	// Display TOTP QR code
-	// if config.auth_type == internal.AuthTypeTOTP{
-	//     uri = totp.provisioning_uri(issuer_name="flatnotes", name=config.username)
-	//     qr := QRCode()
-	//     qr.add_data(uri)
-	//     log.Println( "Scan this QR code with your TOTP app of choice e.g. Authy or Google Authenticator:",)
-	//     qr.print_ascii()
-	//     log.Printf("Or manually enter this key: %s\n",totp.secret)
-	// }
-
-	authenticate := authenticate(cfg)
-
 	root := func(c *fiber.Ctx) error {
 		html, err := os.ReadFile("flatnotes/dist/index.html")
 		if err != nil {
@@ -115,7 +46,6 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 		return c.Send(html)
 	}
 	fapp.Get("/", root)
-	fapp.Get("/login", root)
 	fapp.Get("/search", root)
 	fapp.Get("/new", root)
 	fapp.Get("/note/*", root)
@@ -128,7 +58,7 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 	}
 
 	// Get a specific note.
-	fapp.Get("/api/notes/*", authenticate, func(c *fiber.Ctx) error {
+	fapp.Get("/api/notes/*", func(c *fiber.Ctx) error {
 		title, err := noteTitle(c)
 		if err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("invalid title: %w", err).Error())
@@ -149,96 +79,77 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 		return c.JSON(res)
 	})
 
-	if cfg.AuthType != config.AuthTypeReadOnly {
-		if cfg.AuthType != config.AuthTypeNone {
-			fapp.Post("/api/token",
-				func(c *fiber.Ctx) error {
-					var data internal.LoginModel
-					if err := c.BodyParser(&data); err != nil {
-						return fiber.NewError(fiber.StatusBadRequest, err.Error())
-					}
+	// Create a new note.
+	fapp.Post("/api/notes", func(c *fiber.Ctx) error {
+		var data struct {
+			Title   string `json:"title"`
+			Content string `json:"content"`
+		}
+		if err := c.BodyParser(&data); err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		}
+		data.Title = strings.TrimSpace(data.Title)
 
-					res, err := Authenticate(cfg, data, &lastUsedTotp)
-					if err != nil {
-						return fiber.NewError(fiber.StatusUnauthorized, err.Error())
-					}
-
-					return c.JSON(res)
-				})
+		res, err := app.CreateNote(data.Title, data.Content)
+		if err != nil {
+			switch err {
+			case internal.ErrTitleInvalid:
+				return responseTitleInvalid(c)
+			case internal.ErrTitleExists:
+				return responseTitleExists(c)
+			default:
+				return err
+			}
 		}
 
-		// Create a new note.
-		fapp.Post("/api/notes", authenticate, func(c *fiber.Ctx) error {
-			var data struct {
-				Title   string `json:"title"`
-				Content string `json:"content"`
-			}
-			if err := c.BodyParser(&data); err != nil {
-				return fiber.NewError(fiber.StatusBadRequest, err.Error())
-			}
-			data.Title = strings.TrimSpace(data.Title)
+		return c.JSON(res)
+	})
 
-			res, err := app.CreateNote(data.Title, data.Content)
-			if err != nil {
-				switch err {
-				case internal.ErrTitleInvalid:
-					return responseTitleInvalid(c)
-				case internal.ErrTitleExists:
-					return responseTitleExists(c)
-				default:
-					return err
-				}
-			}
+	fapp.Patch("/api/notes/*", func(c *fiber.Ctx) error {
+		title, err := noteTitle(c)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("invalid title: %w", err).Error())
+		}
+		title = strings.TrimSpace(title)
 
-			return c.JSON(res)
-		})
+		var newData internal.NotePatchModel
+		if err := c.BodyParser(&newData); err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, err.Error())
+		}
 
-		fapp.Patch("/api/notes/*", authenticate, func(c *fiber.Ctx) error {
-			title, err := noteTitle(c)
-			if err != nil {
-				return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("invalid title: %w", err).Error())
-			}
-			title = strings.TrimSpace(title)
+		res, err := app.UpdateNote(title, newData)
+		if err != nil {
+			// except InvalidTitleError:
+			//     return invalid_title_response
+			// except FileExistsError:
+			//     return title_exists_response
+			// except FileNotFoundError:
+			//     return note_not_found_response
+			return err
+		}
 
-			var newData internal.NotePatchModel
-			if err := c.BodyParser(&newData); err != nil {
-				return fiber.NewError(fiber.StatusBadRequest, err.Error())
-			}
+		return c.JSON(res)
+	})
 
-			res, err := app.UpdateNote(title, newData)
-			if err != nil {
-				// except InvalidTitleError:
-				//     return invalid_title_response
-				// except FileExistsError:
-				//     return title_exists_response
-				// except FileNotFoundError:
-				//     return note_not_found_response
-				return err
-			}
+	fapp.Delete("/api/notes/*", func(c *fiber.Ctx) error {
+		title, err := noteTitle(c)
+		if err != nil {
+			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("invalid title: %w", err).Error())
+		}
 
-			return c.JSON(res)
-		})
+		if err := app.DeleteNote(title); err != nil {
+			// except InvalidTitleError:
+			//     return invalid_title_response
+			// except FileNotFoundError:
+			//     return note_not_found_response
+			return err
+		}
 
-		fapp.Delete("/api/notes/*", authenticate, func(c *fiber.Ctx) error {
-			title, err := noteTitle(c)
-			if err != nil {
-				return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("invalid title: %w", err).Error())
-			}
-
-			if err := app.DeleteNote(title); err != nil {
-				// except InvalidTitleError:
-				//     return invalid_title_response
-				// except FileNotFoundError:
-				//     return note_not_found_response
-				return err
-			}
-
-			return nil
-		})
-	}
+		return nil
+	})
 
 	// Get a list of all indexed tags.
-	fapp.Get("/api/tags", authenticate, func(c *fiber.Ctx) error {
+	fapp.Get("/api/tags", func(c *fiber.Ctx) error {
 		tags, err := app.GetTags()
 		if err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError, fmt.Errorf("get tags: %w", err).Error())
@@ -248,7 +159,7 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 	})
 
 	// Get all task list items grouped by note.
-	fapp.Get("/api/todos", authenticate, func(c *fiber.Ctx) error {
+	fapp.Get("/api/todos", func(c *fiber.Ctx) error {
 		res, err := app.GetTodos()
 		if err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError, fmt.Errorf("get todos: %w", err).Error())
@@ -258,7 +169,7 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 	})
 
 	// Perform a full text search on all notes.
-	fapp.Get("/api/search", authenticate, func(c *fiber.Ctx) error {
+	fapp.Get("/api/search", func(c *fiber.Ctx) error {
 		term := c.Query("term")
 		sort := fun.
 			Switch[internal.Sort, string](c.Query("sort"), internal.SortScore).
@@ -281,14 +192,6 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 		return c.JSON(res)
 	})
 
-	// TODO: move config to debug
-	// TODO: hardcode auth type in frontend
-	fapp.Get("/api/config", func(c *fiber.Ctx) error {
-		return c.JSON(internal.ConfigModel{
-			AuthType: string(cfg.AuthType),
-		})
-	})
-
 	if os.Getenv("DEBUG") != "" {
 		fapp.Get("/api/debug/index", func(c *fiber.Ctx) error {
 			return c.JSON(app.Index)
@@ -301,7 +204,7 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 	// Serves files relative to the data directory so that images placed next
 	// to a note (e.g. ![](img.png)) can be loaded by <img> tags. Authenticated
 	// via the "token" cookie; path traversal is blocked.
-	fapp.Get("/attachments/*", authenticateCookie(cfg), func(c *fiber.Ctx) error {
+	fapp.Get("/attachments/*", func(c *fiber.Ctx) error {
 		rel, err := url.PathUnescape(strings.TrimPrefix(c.Params("*"), "/"))
 		if err != nil {
 			return fiber.NewError(fiber.StatusInternalServerError, err.Error())

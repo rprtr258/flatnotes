@@ -7,8 +7,6 @@
 
 A self-hosted, database-less note-taking web app that utilises a flat folder of markdown files for storage.
 
-Log into the [demo site](https://demo.flatnotes.io) and take a look around. *Note: This site resets every 15 minutes.*
-
 ## Contents
 
 * [Design Principle](#design-principle)
@@ -39,10 +37,6 @@ Equally, the only thing flatnotes caches is the search index and that's incremen
 docker run -d \
   -e "PUID=1000" \
   -e "PGID=1000" \
-  -e "FLATNOTES_AUTH_TYPE=password" \
-  -e "FLATNOTES_USERNAME=user" \
-  -e "FLATNOTES_PASSWORD=changeMe!" \
-  -e "FLATNOTES_SECRET_KEY=aLongRandomSeriesOfCharacters" \
   -v "$(pwd)/data:/data" \
   -p "8080:8080" \
   dullage/flatnotes:latest
@@ -50,6 +44,3 @@ docker run -d \
 
 ### Using Docker Compose
 [docker-compose.yaml](./docker-compose.yaml)
-
-See the [Environment Variables](https://github.com/rprtr258/flatnotes/wiki/Environment-Variables) article in the wiki for a full list of configuration options.
-

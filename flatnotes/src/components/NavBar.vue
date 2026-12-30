@@ -9,18 +9,15 @@ import { vTooltip } from "../ui/tooltip";
 const props = withDefaults(
   defineProps<{
     showLogo?: boolean;
-    authType?: string | null;
     darkTheme?: boolean;
   }>(),
   {
     showLogo: true,
-    authType: null,
     darkTheme: false,
   },
 );
 
 defineEmits<{
-  logout: [];
   toggleTheme: [];
   search: [];
 }>();
@@ -32,16 +29,6 @@ const azHref = computed(() => {
   sp.set(constants.params.showHighlights, String(false));
   return `${constants.basePaths.search}?${sp.toString()}`;
 });
-
-const showLogOutButton = computed(
-  () =>
-    props.authType != null &&
-    ![constants.authTypes.none, constants.authTypes.readOnly].includes(props.authType as never),
-);
-
-const showNewButton = computed(
-  () => props.authType != null && props.authType !== constants.authTypes.readOnly,
-);
 
 function navigate(href: string, event?: Event): void {
   eventBus.emit("navigate", { href, event });
@@ -60,19 +47,8 @@ function navigate(href: string, event?: Event): void {
 
     <!-- Buttons -->
     <div class="d-flex">
-      <!-- Log Out -->
-      <button
-        v-if="showLogOutButton"
-        type="button"
-        class="bttn"
-        @click="$emit('logout')"
-      >
-        <Icon name="box-arrow-right" /> Log Out
-      </button>
-
       <!-- New Note -->
       <a
-        v-if="showNewButton"
         :href="constants.basePaths.new"
         class="bttn"
         @click.prevent="navigate(constants.basePaths.new, $event)"

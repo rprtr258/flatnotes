@@ -25,7 +25,7 @@ import { decoratorStateField, isCursorInRange } from "../util";
 
 // The title of the note currently being edited (slash-separated, e.g.
 // "sub/note"). Used to resolve relative image paths against the note's
-// directory via the authenticated /attachments route.
+// directory via the /attachments route.
 export const noteTitleFacet = Facet.define<string, string>({
   combine: (values) => (values.length ? values[values.length - 1] : ""),
 });

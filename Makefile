@@ -1,7 +1,4 @@
 export FLATNOTES_PATH=data
-export FLATNOTES_USERNAME=user
-export FLATNOTES_PASSWORD=pass
-export FLATNOTES_SECRET_KEY=1
 
 .PHONY: run
 run:
