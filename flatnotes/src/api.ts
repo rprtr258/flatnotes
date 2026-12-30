@@ -1,4 +1,4 @@
-import type { ApiOptions } from "./types";
+import type {ApiOptions} from "./types";
 
 export class ApiError extends Error {
   status: number;

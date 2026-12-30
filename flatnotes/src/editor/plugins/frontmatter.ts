@@ -1,6 +1,6 @@
-import type { Extension, EditorState } from "@codemirror/state";
-import { Decoration, type DecorationSet, WidgetType } from "@codemirror/view";
-import { decoratorStateField, isCursorInRange } from "../util";
+import type {Extension, EditorState} from "@codemirror/state";
+import {Decoration, type DecorationSet, WidgetType} from "@codemirror/view";
+import {decoratorStateField, isCursorInRange} from "../util";
 
 // @lezer/markdown has no frontmatter grammar node, so the block is detected
 // manually: a leading block at offset 0 delimited by "---" lines.

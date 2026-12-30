@@ -78,8 +78,6 @@ type App struct {
 	Notes map[string]NoteDocument
 }
 
-func (app *App) store() noteStore { return noteStore{dir: app.Dir} }
-
 func New(dir string) (*App, error) {
 	if stat, err := os.Stat(dir); err != nil {
 		return nil, fmt.Errorf("stat directory %q: %w", dir, err)
@@ -111,7 +109,7 @@ type SearchResult struct {
 }
 
 func (app *App) newSearchResult(hit fts.Hit) (SearchResult, error) {
-	note, err := app.store().getNote(hit.ID)
+	note, err := getNote(app.Dir, hit.ID)
 	if err != nil {
 		return SearchResult{}, fmt.Errorf("get note %q: %w", hit.ID, err)
 	}
@@ -356,7 +354,7 @@ func (app *App) GetNote(title string) (NoteContentResponseModel, error) {
 	app.mu.Lock()
 	defer app.mu.Unlock()
 
-	note, err := app.store().getNote(title)
+	note, err := getNote(app.Dir, title)
 	if err != nil {
 		return NoteContentResponseModel{}, err
 	}
@@ -407,7 +405,7 @@ func (app *App) UpdateNote(title string, data NotePatchModel) (NoteContentRespon
 	app.mu.Lock()
 	defer app.mu.Unlock()
 
-	previous, err := app.store().getNote(title)
+	previous, err := getNote(app.Dir, title)
 	if err != nil {
 		return NoteContentResponseModel{}, err
 	}
@@ -445,7 +443,7 @@ func (app *App) DeleteNote(title string) error {
 	app.mu.Lock()
 	defer app.mu.Unlock()
 
-	note, err := app.store().getNote(title)
+	note, err := getNote(app.Dir, title)
 	if err != nil {
 		return err
 	}

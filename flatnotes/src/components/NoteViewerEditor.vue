@@ -1,15 +1,15 @@
 <script setup lang="ts">
-import { ref, watch, onBeforeUnmount } from "vue";
+import {ref, watch, onBeforeUnmount} from "vue";
 import * as constants from "../constants";
-import { eventBus } from "../eventBus";
+import {eventBus} from "../eventBus";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import MarkdownEditor from "../editor/MarkdownEditor.vue";
 import Icon from "../ui/Icon.vue";
-import { Note } from "../classes";
+import {Note} from "../classes";
 import api, { ApiError } from "../api";
-import { toast } from "../composables/useToast";
-import { msgBoxConfirm } from "../composables/useModal";
-import type { NoteContentResponseModel } from "../types";
+import {toast} from "../composables/useToast";
+import {msgBoxConfirm} from "../composables/useModal";
+import type {NoteContentResponseModel} from "../types";
 
 const props = defineProps<{ titleToLoad?: string | null }>();
 const emit = defineEmits<{ "note-deleted": [] }>();

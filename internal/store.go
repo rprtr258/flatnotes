@@ -9,13 +9,11 @@ import (
 	"strings"
 )
 
-type noteStore struct{ dir string }
-
-func (store noteStore) getNote(title string) (Note, error) {
+func getNote(dir, title string) (Note, error) {
 	if !isValidTitle(title) {
 		return Note{}, ErrTitleInvalid
 	}
-	note := Note{Title: title, NotesDir: store.dir}
+	note := Note{Title: title, NotesDir: dir}
 	if _, err := note.LastModified(); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return Note{}, ErrNotFound
@@ -27,9 +25,9 @@ func (store noteStore) getNote(title string) (Note, error) {
 
 // Return a list containing a Note object for every markdown file in the
 // notes directory, including those in nested subdirectories.
-func (store noteStore) getNotes() ([]Note, error) {
+func getNotes(dir string) ([]Note, error) {
 	res := []Note{}
-	err := filepath.WalkDir(store.dir, func(path string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -39,7 +37,7 @@ func (store noteStore) getNotes() ([]Note, error) {
 		if !strings.HasSuffix(path, _markdownExt) {
 			return nil
 		}
-		rel, err := filepath.Rel(store.dir, path)
+		rel, err := filepath.Rel(dir, path)
 		if err != nil {
 			return fmt.Errorf("rel path %q: %w", path, err)
 		}
@@ -47,7 +45,7 @@ func (store noteStore) getNotes() ([]Note, error) {
 		if !isValidTitle(title) {
 			return nil
 		}
-		note, err := store.getNote(title)
+		note, err := getNote(dir, title)
 		if err != nil {
 			return fmt.Errorf("new note %q: %w", title, err)
 		}

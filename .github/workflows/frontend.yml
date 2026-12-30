@@ -23,5 +23,8 @@ jobs:
       - name: Test
         run: bun test
 
-      - name: Typecheck and build
+      - name: Typecheck
+        run: bun run typecheck
+
+      - name: Build
         run: bun run build

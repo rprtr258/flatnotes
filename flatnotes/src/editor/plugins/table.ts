@@ -1,7 +1,7 @@
-import type { Extension, EditorState } from "@codemirror/state";
-import { Decoration, type DecorationSet, WidgetType } from "@codemirror/view";
-import { syntaxTree } from "@codemirror/language";
-import { decoratorStateField, isCursorInRange } from "../util";
+import type {Extension, EditorState} from "@codemirror/state";
+import {Decoration, type DecorationSet, WidgetType} from "@codemirror/view";
+import {syntaxTree} from "@codemirror/language";
+import {decoratorStateField, isCursorInRange} from "../util";
 
 // Renders a whole GFM `Table` block as an HTML table widget when the cursor
 // is outside the block. Line 1 is the header, line 2 the delimiter (skipped),

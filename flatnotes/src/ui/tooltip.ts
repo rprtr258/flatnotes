@@ -1,4 +1,4 @@
-import type { Directive, DirectiveBinding } from "vue";
+import type {Directive, DirectiveBinding} from "vue";
 
 type TooltipEl = HTMLElement & {
   _fnTooltipShow: () => void;

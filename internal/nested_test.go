@@ -32,7 +32,7 @@ func TestNestedNotes(t *testing.T) {
 	require.FileExists(t, filepath.Join(dir, "projects", "flatnotes", "ideas.md"))
 
 	// it appears in getNotes (recursive)
-	notes := use(app.store().getNotes())(t)
+	notes := use(getNotes(app.Dir))(t)
 	require.Len(t, notes, 1)
 	require.Equal(t, "projects/flatnotes/ideas", notes[0].Title)
 

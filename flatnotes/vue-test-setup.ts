@@ -1,5 +1,5 @@
-import { Window } from "happy-dom";
-import { compileScript, parse } from "vue/compiler-sfc";
+import {Window} from "happy-dom";
+import {compileScript, parse} from "vue/compiler-sfc";
 
 // Vue captures document at import time, so Bun preloads this setup before tests.
 export const browser = new Window({ url: "http://localhost/note/A" });
@@ -12,7 +12,7 @@ Bun.plugin({
     build.onLoad({ filter: /\.vue$/ }, async ({ path }) => {
       if (path.endsWith("/MarkdownEditor.vue")) {
         return { loader: "js", contents: `
-          import { h } from "vue";
+          import {h} from "vue";
           export default {
             props: ["initialValue"], emits: ["change"],
             methods: { getContent() { return this.$el.value } },

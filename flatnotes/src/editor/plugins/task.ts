@@ -1,12 +1,12 @@
-import type { Extension, EditorState } from "@codemirror/state";
+import type {Extension, EditorState} from "@codemirror/state";
 import {
   Decoration,
   type DecorationSet,
   EditorView,
   WidgetType,
 } from "@codemirror/view";
-import { syntaxTree } from "@codemirror/language";
-import { decoratorStateField, isCursorInRange } from "../util";
+import {syntaxTree} from "@codemirror/language";
+import {decoratorStateField, isCursorInRange} from "../util";
 
 // Replaces a GFM task marker (`[ ]` / `[x]`) with a clickable checkbox widget.
 // The marker is the `TaskMarker` lezer node (3 chars at the start of a Task).

@@ -4,7 +4,7 @@ import "fmt"
 
 // Read all changed files before updating either the search index or the note snapshot.
 func (app *App) updateIndex() error {
-	notes, err := app.store().getNotes()
+	notes, err := getNotes(app.Dir)
 	if err != nil {
 		return fmt.Errorf("get notes: %w", err)
 	}

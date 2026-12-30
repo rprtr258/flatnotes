@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
-import { eventBus } from "../eventBus";
+import {ref, onMounted} from "vue";
+import {eventBus} from "../eventBus";
 import LoadingIndicator from "./LoadingIndicator.vue";
-import { SearchResult } from "../classes";
+import {SearchResult} from "../classes";
 import api from "../api";
-import type { SearchResultModel } from "../types";
+import type {SearchResultModel} from "../types";
 
 const props = defineProps<{ maxNotes?: number }>();
 

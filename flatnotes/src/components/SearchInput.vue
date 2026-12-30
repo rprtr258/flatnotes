@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted } from "vue";
+import {ref, watch, onMounted, onUnmounted} from "vue";
 import * as constants from "../constants";
-import { eventBus } from "../eventBus";
+import {eventBus} from "../eventBus";
 import Icon from "../ui/Icon.vue";
-import { toast } from "../composables/useToast";
+import {toast} from "../composables/useToast";
 
 const props = defineProps<{ initialValue?: string }>();
 

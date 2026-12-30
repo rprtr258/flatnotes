@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onUnmounted, nextTick } from "vue";
+import {ref, watch, onMounted, onUnmounted, nextTick} from "vue";
 import Mousetrap from "mousetrap";
 
 import NavBar from "./NavBar.vue";
-import { Note } from "../classes";
+import {Note} from "../classes";
 import Logo from "./Logo.vue";
 import SearchInput from "./SearchInput.vue";
 import OpenModal from "./OpenModal.vue";
@@ -19,8 +19,8 @@ import ConfirmModal from "../ui/ConfirmModal.vue";
 
 import * as constants from "../constants.js";
 import * as helpers from "../helpers.js";
-import { eventBus } from "../eventBus.js";
-import { toast } from "../composables/useToast.js";
+import {eventBus} from "../eventBus.js";
+import {toast} from "../composables/useToast.js";
 
 const views = {
   home: 1,

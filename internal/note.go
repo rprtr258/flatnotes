@@ -20,7 +20,7 @@ type InvalidTitleError struct {
 	message string
 }
 
-func (e InvalidTitleError) Error() string {
+func (e *InvalidTitleError) Error() string {
 	return fmt.Sprintf("specified title is invalid: %q", e.message)
 }
 

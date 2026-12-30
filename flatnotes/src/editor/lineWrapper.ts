@@ -1,8 +1,8 @@
-import type { Extension, EditorState } from "@codemirror/state";
-import { Decoration, type DecorationSet } from "@codemirror/view";
-import { syntaxTree } from "@codemirror/language";
-import type { SyntaxNodeRef } from "@lezer/common";
-import { decoratorStateField } from "./util";
+import type {Extension, EditorState} from "@codemirror/state";
+import {Decoration, type DecorationSet} from "@codemirror/view";
+import {syntaxTree} from "@codemirror/language";
+import type {SyntaxNodeRef} from "@lezer/common";
+import {decoratorStateField} from "./util";
 
 // Maps lezer markdown block node names to line CSS classes.
 const CLASS_MAP: Record<string, string> = {

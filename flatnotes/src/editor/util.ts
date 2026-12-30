@@ -3,8 +3,8 @@ import {
   type Extension,
   type EditorState,
 } from "@codemirror/state";
-import { EditorView, Decoration, type DecorationSet } from "@codemirror/view";
-import type { SyntaxNodeRef } from "@lezer/common";
+import {EditorView, Decoration, type DecorationSet} from "@codemirror/view";
+import type {SyntaxNodeRef} from "@lezer/common";
 
 // A fully invisible replacement decoration. Used to hide raw markdown markup
 // that has been rendered into a widget/line decoration.
