@@ -1,22 +1,18 @@
 package internal
 
 import (
+	"crypto/rand"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/rprtr258/fun/set"
 
 	"github.com/rprtr258/flatnotes/internal/fts"
 )
-
-func ospathexists(path string) bool {
-	_, err := os.Stat(path)
-	return !os.IsNotExist(err)
-}
 
 const _markdownExt = ".md"
 
@@ -53,9 +49,8 @@ func (d NoteDocument) Fields() map[string]fts.DocumentField {
 			Weight:  1,
 		},
 		"Tags": {
-			Content: strings.Join(tags, " "),
-			Weight:  4,
-			Terms:   tags,
+			Weight: 4,
+			Terms:  tags,
 		},
 	}
 }
@@ -65,58 +60,89 @@ type Note struct {
 	NotesDir string
 }
 
-func noteFilepath(dir, title string) string {
-	return filepath.Join(dir, title+_markdownExt)
+func (n Note) path() string {
+	return filepath.FromSlash(n.Title + _markdownExt)
 }
 
-// removeEmptyParents removes empty directories from parent up to (but not
-// including) dir, left behind after a note is moved or deleted.
-func removeEmptyParents(dir, parent string) {
-	for {
-		rel, err := filepath.Rel(dir, parent)
-		if err != nil || rel == "." || rel == "" || strings.HasPrefix(rel, "..") {
+func removeEmptyParents(root *os.Root, path string) {
+	for parent := filepath.Dir(path); parent != "."; parent = filepath.Dir(parent) {
+		if root.Remove(parent) != nil {
 			return
 		}
-		if err := os.Remove(parent); err != nil {
-			return // not empty or missing — stop
-		}
-		parent = filepath.Dir(parent)
 	}
 }
 
-func createNote(dir, title, content string) (Note, time.Time, error) {
-	note := Note{
-		Title:    title,
-		NotesDir: dir,
-	}
-
-	notePath := noteFilepath(dir, note.Title)
-
-	if err := os.MkdirAll(filepath.Dir(notePath), 0o755); err != nil {
-		return Note{}, time.Time{}, fmt.Errorf("create dirs: %w", err)
-	}
-
-	noteFile, err := os.OpenFile(notePath, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o666)
+// Save publishes a complete file. Only a same-title edit may replace an
+// existing path. A hard link claims a new name without a check/rename race.
+func (n Note) save(previous *Note, content *string) (time.Time, error) {
+	root, err := os.OpenRoot(n.NotesDir)
 	if err != nil {
-		if os.IsExist(err) {
-			return Note{}, time.Time{}, ErrTitleExists
+		return time.Time{}, err
+	}
+	defer root.Close()
+	dst := n.path()
+	dir := filepath.Dir(dst)
+	if err := root.MkdirAll(dir, 0o755); err != nil {
+		return time.Time{}, err
+	}
+	var src string
+	var info os.FileInfo
+	if previous != nil {
+		src = previous.path()
+		info, err = root.Lstat(src)
+		if err != nil {
+			return time.Time{}, err
 		}
-
-		return Note{}, time.Time{}, err
+		if !info.Mode().IsRegular() {
+			return time.Time{}, ErrTitleInvalid
+		}
 	}
-	defer noteFile.Close()
-
-	if _, err := noteFile.WriteString(content); err != nil {
-		return Note{}, time.Time{}, fmt.Errorf("write content: %w", err)
+	if content != nil {
+		tmp := filepath.Join(dir, ".flatnotes-"+rand.Text())
+		mode := os.FileMode(0o666)
+		if previous != nil {
+			mode = info.Mode().Perm()
+		}
+		f, err := root.OpenFile(tmp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, mode)
+		if err != nil {
+			return time.Time{}, err
+		}
+		defer root.Remove(tmp)
+		if previous != nil {
+			err = f.Chmod(mode)
+		}
+		if err == nil {
+			_, err = f.WriteString(*content)
+		}
+		if err == nil {
+			err = f.Sync()
+		}
+		if err == nil {
+			info, err = f.Stat()
+		}
+		if err = errors.Join(err, f.Close()); err != nil {
+			return time.Time{}, err
+		}
+		if previous != nil && src == dst {
+			return info.ModTime(), root.Rename(tmp, dst)
+		}
+		src = tmp
+	} else if src == dst {
+		return info.ModTime(), nil
 	}
-
-	stat, err := noteFile.Stat()
-	if err != nil {
-		return Note{}, time.Time{}, fmt.Errorf("stat: %w", err)
+	if err := root.Link(src, dst); err != nil {
+		if errors.Is(err, os.ErrExist) {
+			return time.Time{}, ErrTitleExists
+		}
+		return time.Time{}, err
 	}
-
-	lastModified := stat.ModTime()
-	return note, lastModified, nil
+	if previous != nil {
+		if err := root.Remove(previous.path()); err != nil {
+			return time.Time{}, fmt.Errorf("saved %q but could not remove old note: %w", n.Title, err)
+		}
+		removeEmptyParents(root, previous.path())
+	}
+	return info.ModTime(), nil
 }
 
 func toDocument(note Note) (NoteDocument, error) {
@@ -141,54 +167,40 @@ func toDocument(note Note) (NoteDocument, error) {
 }
 
 func (n Note) LastModified() (time.Time, error) {
-	filepath := noteFilepath(n.NotesDir, n.Title)
-	stat, err := os.Stat(filepath)
+	root, err := os.OpenRoot(n.NotesDir)
 	if err != nil {
-		return time.Time{}, fmt.Errorf("get last modified time %q: %w", filepath, err)
+		return time.Time{}, err
 	}
-
+	defer root.Close()
+	stat, err := root.Lstat(n.path())
+	if err != nil {
+		return time.Time{}, err
+	}
+	if !stat.Mode().IsRegular() {
+		return time.Time{}, ErrTitleInvalid
+	}
 	return stat.ModTime(), nil
 }
 
-// Editable Properties
-func (n *Note) SetTitle(newTitle string) error {
-	oldTitle := n.Title
-	oldFilepath := noteFilepath(n.NotesDir, oldTitle)
-	newFilepath := noteFilepath(n.NotesDir, newTitle)
-
-	if err := os.MkdirAll(filepath.Dir(newFilepath), 0o755); err != nil {
-		return fmt.Errorf("create dirs: %w", err)
-	}
-
-	n.Title = newTitle
-	if err := os.Rename(oldFilepath, newFilepath); err != nil {
-		n.Title = oldTitle
-		return fmt.Errorf("rename %q to %q: %w", oldTitle, newTitle, err)
-	}
-
-	removeEmptyParents(n.NotesDir, filepath.Dir(oldFilepath))
-	return nil
-}
-
 func (n Note) GetContent() (string, error) {
-	data, err := os.ReadFile(noteFilepath(n.NotesDir, n.Title))
+	root, err := os.OpenRoot(n.NotesDir)
+	if err != nil {
+		return "", err
+	}
+	defer root.Close()
+	data, err := root.ReadFile(n.path())
 	return string(data), err
 }
 
-func (n Note) SetContent(newContent []byte) error {
-	filepath := noteFilepath(n.NotesDir, n.Title)
-	if !ospathexists(filepath) {
-		return fmt.Errorf("FileNotFoundError")
-	}
-
-	return os.WriteFile(filepath, newContent, 0o644)
-}
-
 func (n Note) Delete() error {
-	notePath := noteFilepath(n.NotesDir, n.Title)
-	if err := os.Remove(notePath); err != nil {
+	root, err := os.OpenRoot(n.NotesDir)
+	if err != nil {
 		return err
 	}
-	removeEmptyParents(n.NotesDir, filepath.Dir(notePath))
+	defer root.Close()
+	if err := root.Remove(n.path()); err != nil {
+		return err
+	}
+	removeEmptyParents(root, n.path())
 	return nil
 }

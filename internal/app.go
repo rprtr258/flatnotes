@@ -2,16 +2,19 @@ package internal
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"html"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
-	"unicode/utf8"
+	"unicode"
 
 	"github.com/rprtr258/fun"
 	"github.com/rprtr258/fun/set"
@@ -27,7 +30,7 @@ var (
 )
 
 var (
-	_reTags       = regexp.MustCompile(`(?:^#|\s#)(\w+)(?:\s|$)`) // TODO: get from metadata
+	_reTags       = regexp.MustCompile(`(?:^|\s)#([\p{L}\p{M}\p{N}_]+)`) // TODO: get from metadata
 	_reCodeblocks = regexp.MustCompile("`{1,3}.*?`{1,3}" /*, re.DOTALL*/)
 )
 
@@ -35,7 +38,7 @@ var (
 // title. The '/' separator is allowed for nesting. Backslash, control chars,
 // path-traversal ("..") and empty path segments are rejected.
 func isValidTitle(title string) bool {
-	if title == "" {
+	if strings.TrimSpace(title) == "" || strings.IndexFunc(title, unicode.IsControl) >= 0 {
 		return false
 	}
 	const _invalidChars = `<>:"\|?*` + "\n\r\t"
@@ -50,19 +53,12 @@ func isValidTitle(title string) bool {
 	return true
 }
 
-// substring return part of a string
-func substring(str string, offset, length int) string {
-	r := []rune(str)
-	offset = max(offset, 0)
-	return string(r[offset:min(offset+length, len(r))])
-}
-
 // Similar to re.sub but returns a tuple of:
 //
 // - `string` with matches removed
 // - list of matches
 func reExtract(re *regexp.Regexp, s string) (string, []string) {
-	text := re.ReplaceAllLiteralString(s, "")
+	text := re.ReplaceAllLiteralString(s, " ")
 	matches := re.FindAllStringSubmatch(s, -1)
 	return text, fun.Map[string](func(match []string) string {
 		return match[1]
@@ -85,17 +81,19 @@ func extractTags(content string) (string, set.Set[string]) {
 }
 
 type App struct {
+	// Keep filesystem operations and the Notes/index snapshot consistent across requests.
+	mu    sync.Mutex
 	Dir   string
 	Index *fts.Index[NoteDocument]
 	// all Notes
 	Notes map[string]NoteDocument
 }
 
-func New(dir string) (App, error) {
-	if stat, err := os.Stat(dir); os.IsNotExist(err) {
-		return App{}, fmt.Errorf("not a directory: %q does not exist", dir)
+func New(dir string) (*App, error) {
+	if stat, err := os.Stat(dir); err != nil {
+		return nil, fmt.Errorf("stat directory %q: %w", dir, err)
 	} else if !stat.IsDir() {
-		return App{}, fmt.Errorf("not a directory: %q is not a directory", dir)
+		return nil, fmt.Errorf("not a directory: %q is not a directory", dir)
 	}
 
 	res := App{
@@ -108,11 +106,11 @@ func New(dir string) (App, error) {
 	start := time.Now()
 	log.Info().Msg("started initial indexing")
 	if err := res.updateIndex(); err != nil {
-		return App{}, fmt.Errorf("update index: %w", err)
+		return nil, fmt.Errorf("update index: %w", err)
 	}
 	log.Info().Dur("duration", time.Since(start)).Msg("finished initial indexing")
 
-	return res, nil
+	return &res, nil
 }
 
 type SearchResult struct {
@@ -128,64 +126,76 @@ func (app *App) newSearchResult(hit fts.Hit) (SearchResult, error) {
 		return SearchResult{}, fmt.Errorf("get note %q: %w", hit.ID, err)
 	}
 
-	// If the search was ordered using a text field then hit.score is the
-	// value of that field. This isn't useful so only set _score if it
-	// is a float.
-
-	var titleHighlights, contentHighlights string
-	for _, field := range hit.Terms {
-		re := regexp.MustCompile(`\b(?i)` + regexp.QuoteMeta(field.Term) + `\b`)
-		// switch k {
-		// case "Title":
-		// 	titleHighlights += strings.Join(field, "\n")
-		// case "Content":
-		//	contentHighlights += strings.Join(field, "\n")
-		contentHighlights += re.ReplaceAllStringFunc(app.Notes[hit.ID].Content, func(s string) string {
-			return "<mark>" + s + "</mark>"
-		})
-		// case "Tags":
-		// 	tagMatches += strings.Join(field, "\n")
-		// default:
-		// 	log.Printf("unknown field: %v\n", field)
-		// }
-	}
-
-	replacer := strings.NewReplacer(
-		"<mark>", `<b class="match term0">`,
-		"</mark>", `</b>`,
-	)
-	postProcessHighlight := func(s string) string {
-		lines := strings.Split(s, "\n")
-		lines = fun.Filter(func(line string) bool {
-			return strings.Contains(line, "<mark>")
-		}, lines...)
-		lines = fun.Subslice(0, 3, lines...)
-		for i, line := range lines {
-			jBytes := strings.Index(line, "<mark>")
-			jRunes := utf8.RuneCountInString(line[:jBytes])
-			lines[i] = substring(line, jRunes-100, 300)
-		}
-		return replacer.Replace(strings.Join(lines, "<br>"))
-	}
-
 	return SearchResult{
 		Note:              note,
 		Score:             hit.Score,
-		TitleHighlights:   postProcessHighlight(titleHighlights),
-		ContentHighlights: postProcessHighlight(contentHighlights),
+		TitleHighlights:   highlight(note.Title, hit.Terms),
+		ContentHighlights: highlight(app.Notes[hit.ID].Content, hit.Terms),
 		TagMatches:        hit.Tags,
 	}, nil
 }
 
-func (app *App) getNote(title string) (Note, error) {
-	if !ospathexists(noteFilepath(app.Dir, title)) {
-		return Note{}, ErrNotFound
+// Use the same Unicode token boundaries and stemming as the index. Only the
+// markup inserted here may be rendered as HTML by the search results view.
+func highlight(text string, terms []fts.Term) string {
+	if len(terms) == 0 {
+		return ""
 	}
+	var lines []string
+	for line := range strings.SplitSeq(text, "\n") {
+		var b strings.Builder
+		last := 0
+		for term := range fts.Analyze(line) {
+			if !slices.ContainsFunc(terms, func(q fts.Term) bool { return q.Term == term.Term }) {
+				continue
+			}
+			prefix := []rune(line[last:term.I])
+			if last == 0 && len(prefix) > 100 {
+				prefix = prefix[len(prefix)-100:]
+			}
+			if last != 0 && len(prefix) > 200 {
+				break
+			}
+			b.WriteString(html.EscapeString(string(prefix)))
+			b.WriteString(`<b class="match term0">`)
+			b.WriteString(html.EscapeString(line[term.I:term.J]))
+			b.WriteString("</b>")
+			last = term.J
+			if b.Len() >= 300 {
+				break
+			}
+		}
+		if last == 0 {
+			continue
+		}
+		tail := []rune(line[last:])
+		b.WriteString(html.EscapeString(string(tail[:min(len(tail), 200)])))
+		lines = append(lines, b.String())
+		if len(lines) == 3 {
+			break
+		}
+	}
+	return strings.Join(lines, "<br>")
+}
 
-	return Note{
-		Title:    title,
-		NotesDir: app.Dir,
-	}, nil
+func (app *App) DebugIndex() ([]byte, error) {
+	app.mu.Lock()
+	defer app.mu.Unlock()
+	return json.Marshal(app.Index)
+}
+
+func (app *App) getNote(title string) (Note, error) {
+	if !isValidTitle(title) {
+		return Note{}, ErrTitleInvalid
+	}
+	note := Note{Title: title, NotesDir: app.Dir}
+	if _, err := note.LastModified(); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return Note{}, ErrNotFound
+		}
+		return Note{}, err
+	}
+	return note, nil
 }
 
 // Return a list containing a Note object for every markdown file in the
@@ -196,7 +206,7 @@ func (app *App) getNotes() ([]Note, error) {
 		if err != nil {
 			return err
 		}
-		if d.IsDir() {
+		if !d.Type().IsRegular() {
 			return nil
 		}
 		if !strings.HasSuffix(path, _markdownExt) {
@@ -207,6 +217,9 @@ func (app *App) getNotes() ([]Note, error) {
 			return fmt.Errorf("rel path %q: %w", path, err)
 		}
 		title := filepath.ToSlash(strings.TrimSuffix(rel, _markdownExt))
+		if !isValidTitle(title) {
+			return nil
+		}
 		note, err := app.getNote(title)
 		if err != nil {
 			return fmt.Errorf("new note %q: %w", title, err)
@@ -233,7 +246,7 @@ func (app *App) updateIndex() error {
 			app.Index.Delete(id)
 			delete(app.Notes, id)
 			log.Info().Str("id", id).Msg("removed from index")
-		} else if stat, err := os.Stat(idxFilepath); err == nil && stat.ModTime().After(doc.Modtime) {
+		} else if stat, err := os.Stat(idxFilepath); err == nil && !stat.ModTime().Equal(doc.Modtime) {
 			note, err := app.getNote(id)
 			if err != nil {
 				return fmt.Errorf("get note %q: %w", id, err)
@@ -276,6 +289,11 @@ func (app *App) updateIndex() error {
 		log.Info().Str("title", note.Title).Msg("added to index")
 	}
 
+	for _, doc := range docs {
+		if _, exists := app.Notes[doc.ID()]; exists {
+			app.Index.Delete(doc.ID())
+		}
+	}
 	app.Index.Add(docs...)
 	for _, doc := range docs {
 		app.Notes[doc.ID()] = doc
@@ -286,6 +304,9 @@ func (app *App) updateIndex() error {
 
 // Return a list of all indexed tags.
 func (app *App) GetTags() ([]string, error) {
+	app.mu.Lock()
+	defer app.mu.Unlock()
+
 	if err := app.updateIndex(); err != nil {
 		return nil, err
 	}
@@ -309,6 +330,9 @@ var taskListItemRE = regexp.MustCompile(`(?m)^\s*[-*+]\s+\[([ xX])]\s+(.+)$`)
 
 // GetTodos returns every task list item across all notes, grouped by note.
 func (app *App) GetTodos() ([]NoteTodosModel, error) {
+	app.mu.Lock()
+	defer app.mu.Unlock()
+
 	if err := app.updateIndex(); err != nil {
 		return nil, fmt.Errorf("update index: %w", err)
 	}
@@ -380,6 +404,9 @@ func (app *App) Search(
 	order Order,
 	limit int,
 ) ([]SearchResultModel, error) {
+	app.mu.Lock()
+	defer app.mu.Unlock()
+
 	if err := app.updateIndex(); err != nil {
 		return nil, fmt.Errorf("update index: %w", err)
 	}
@@ -398,34 +425,30 @@ func (app *App) Search(
 			}
 		})
 	} else {
-		// Determine Sort Direction
-		// Note: Confusingly, when sorting by 'score', reverse = True means
-		// asc so we have to flip the logic for that case!
-		// reverse := order == "desc"
-		// if sort == SortNone {
-		// 	reverse = !reverse
-		// }
-
-		// Run Search
-		hits = app.Index.Search(
-			phrase,
-			// /*sortedby=*/ sort,
-			// /*reverse=*/ reverse,
-			// /*limit=*/ limit,
-			// /*terms=*/ true,
-			func() []string {
-				_, tags := extractTags(phrase)
-				return tags.List()
-			}(),
-		)
+		query, tags := extractTags(phrase)
+		hits = app.Index.Search(query, tags.List())
 	}
 
 	slices.SortFunc(hits, func(i, j fts.Hit) int {
-		if i.Score != j.Score {
-			return cmp.Compare(j.Score, i.Score)
+		var result int
+		switch sortt {
+		case SortTitle:
+			result = cmp.Compare(i.ID, j.ID)
+		case SortLastModified:
+			result = app.Notes[i.ID].Modtime.Compare(app.Notes[j.ID].Modtime)
+		default:
+			result = cmp.Compare(i.Score, j.Score)
 		}
-
-		return cmp.Compare(app.Notes[j.ID].Modtime.Unix(), app.Notes[i.ID].Modtime.Unix())
+		if order != OrderAsc {
+			result = -result
+		}
+		if result != 0 {
+			return result
+		}
+		if byTime := app.Notes[j.ID].Modtime.Compare(app.Notes[i.ID].Modtime); byTime != 0 {
+			return byTime
+		}
+		return cmp.Compare(i.ID, j.ID)
 	})
 
 	if limit > 0 {
@@ -458,6 +481,9 @@ func (app *App) Search(
 }
 
 func (app *App) GetNote(title string) (NoteContentResponseModel, error) {
+	app.mu.Lock()
+	defer app.mu.Unlock()
+
 	note, err := app.getNote(title)
 	if err != nil {
 		return NoteContentResponseModel{}, err
@@ -483,11 +509,15 @@ func (app *App) GetNote(title string) (NoteContentResponseModel, error) {
 }
 
 func (app *App) CreateNote(title, content string) (NoteContentResponseModel, error) {
+	app.mu.Lock()
+	defer app.mu.Unlock()
+
 	if !isValidTitle(title) {
 		return NoteContentResponseModel{}, ErrTitleInvalid
 	}
 
-	note, lastModified, err := createNote(app.Dir, title, content)
+	note := Note{Title: title, NotesDir: app.Dir}
+	lastModified, err := note.save(nil, &content)
 	if err != nil {
 		return NoteContentResponseModel{}, err
 	}
@@ -502,24 +532,27 @@ func (app *App) CreateNote(title, content string) (NoteContentResponseModel, err
 }
 
 func (app *App) UpdateNote(title string, data NotePatchModel) (NoteContentResponseModel, error) {
-	if !isValidTitle(*data.NewTitle) {
-		return NoteContentResponseModel{}, ErrTitleInvalid
-	}
+	app.mu.Lock()
+	defer app.mu.Unlock()
 
-	note, err := app.getNote(title)
+	previous, err := app.getNote(title)
 	if err != nil {
-		return NoteContentResponseModel{}, fmt.Errorf("get note %q: %w", title, err)
+		return NoteContentResponseModel{}, err
 	}
-
+	note := previous
 	if data.NewTitle != nil {
-		if err := note.SetTitle(*data.NewTitle); err != nil {
-			return NoteContentResponseModel{}, fmt.Errorf("set note %q title to %q: %w", title, *data.NewTitle, err)
+		note.Title = strings.TrimSpace(*data.NewTitle)
+		if !isValidTitle(note.Title) {
+			return NoteContentResponseModel{}, ErrTitleInvalid
 		}
 	}
-	if data.NewContent != nil {
-		if err := note.SetContent([]byte(*data.NewContent)); err != nil {
-			return NoteContentResponseModel{}, fmt.Errorf("set note %q content: %w", title, err)
-		}
+	if _, err := note.save(&previous, data.NewContent); err != nil {
+		return NoteContentResponseModel{}, err
+	}
+	// A replacement may have the same timestamp on coarse-grained filesystems.
+	app.invalidate(title)
+	if note.Title != title {
+		app.invalidate(note.Title)
 	}
 
 	doc, err := toDocument(note)
@@ -537,10 +570,24 @@ func (app *App) UpdateNote(title string, data NotePatchModel) (NoteContentRespon
 }
 
 func (app *App) DeleteNote(title string) error {
+	app.mu.Lock()
+	defer app.mu.Unlock()
+
 	note, err := app.getNote(title)
 	if err != nil {
 		return err
 	}
 
-	return note.Delete()
+	if err := note.Delete(); err != nil {
+		return err
+	}
+	app.invalidate(title)
+	return nil
+}
+
+func (app *App) invalidate(title string) {
+	if _, ok := app.Notes[title]; ok {
+		app.Index.Delete(title)
+		delete(app.Notes, title)
+	}
 }

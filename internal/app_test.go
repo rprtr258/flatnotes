@@ -16,6 +16,7 @@ import (
 // TestSearchHighlightMultibyteContent exercises the search-highlight path
 // where content before the match contains multibyte UTF-8 runes.
 func TestSearchHighlightMultibyteContent(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	// many multibyte runes before the match so the byte offset of "hello"
 	// is well past the rune count of the context window.
@@ -28,6 +29,7 @@ func TestSearchHighlightMultibyteContent(t *testing.T) {
 }
 
 func TestSearchHighlightShortLine(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	// content line is shorter than 100 runes and the match starts at index 0,
 	// so j-100 == -100 -> substring must clamp the offset instead of panicking.

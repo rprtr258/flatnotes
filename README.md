@@ -32,6 +32,8 @@ Equally, the only thing flatnotes caches is the search index and that's incremen
 * Restful API.
 
 ## Getting Started
+This build has no authentication. Anyone with access can read, edit and delete notes. Keep the service on a trusted network or restrict access through a reverse proxy. The notes directory is configured with `FLATNOTES_PATH` (default `/data`).
+
 ### Using Docker
 ```shell
 docker run -d \

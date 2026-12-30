@@ -87,10 +87,8 @@ function getSearchResults(): void {
       }
     })
     .catch((error) => {
-      if (!(error as { handled?: boolean }).handled) {
-        searchFailed.value = true;
-        eventBus.emit("unhandled-server-error", { error });
-      }
+      searchFailed.value = true;
+      eventBus.emit("unhandled-server-error", { error });
     });
 }
 
@@ -219,12 +217,8 @@ onMounted(init);
           <p>{{result.score.toFixed(5)}}</p>
           <a :href="result.href" @click.prevent="openNote(result.href, $event)">
             <div class="d-flex justify-content-between">
-              <p
-                class="result-title"
-                v-html="
-                  showHighlights ? result.titleHighlightsOrTitle : result.title
-                "
-              />
+              <p v-if="showHighlights && result.titleHighlights" class="result-title" v-html="result.titleHighlights" />
+              <p v-else class="result-title">{{ result.title }}</p>
               <span class="last-modified d-none d-md-block" v-tooltip="'Last Modified'">
                 {{ result.lastModifiedAsString }}
               </span>

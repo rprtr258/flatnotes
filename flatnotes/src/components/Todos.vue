@@ -39,10 +39,8 @@ function load(): void {
       noteTodos.value = response;
     })
     .catch((error) => {
-      if (!(error as { handled?: boolean }).handled) {
-        failed.value = true;
-        eventBus.emit("unhandled-server-error", { error });
-      }
+      failed.value = true;
+      eventBus.emit("unhandled-server-error", { error });
     })
     .finally(() => {
       loading.value = false;

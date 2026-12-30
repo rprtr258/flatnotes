@@ -2,6 +2,7 @@ package infra
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"os"
@@ -35,7 +36,20 @@ var (
 	}
 )
 
-func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
+func noteError(c *fiber.Ctx, err error) error {
+	switch {
+	case errors.Is(err, internal.ErrTitleInvalid):
+		return responseTitleInvalid(c)
+	case errors.Is(err, internal.ErrTitleExists):
+		return responseTitleExists(c)
+	case errors.Is(err, internal.ErrNotFound):
+		return responseNoteNotFound(c)
+	default:
+		return err
+	}
+}
+
+func setupApp(fapp *fiber.App, cfg config.Config, app *internal.App) {
 	root := func(c *fiber.Ctx) error {
 		html, err := os.ReadFile("flatnotes/dist/index.html")
 		if err != nil {
@@ -46,6 +60,7 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 		return c.Send(html)
 	}
 	fapp.Get("/", root)
+
 	fapp.Get("/search", root)
 	fapp.Get("/new", root)
 	fapp.Get("/note/*", root)
@@ -54,7 +69,7 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 	// noteTitle extracts the (possibly nested) note title from a wildcard route
 	// param and unescapes it.
 	noteTitle := func(c *fiber.Ctx) (string, error) {
-		return url.QueryUnescape(strings.TrimPrefix(c.Params("*"), "/"))
+		return url.PathUnescape(strings.TrimPrefix(c.Params("*"), "/"))
 	}
 
 	// Get a specific note.
@@ -66,16 +81,8 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 
 		res, err := app.GetNote(title)
 		if err != nil {
-			switch err {
-			case internal.ErrTitleInvalid:
-				return responseTitleInvalid(c)
-			case internal.ErrNotFound:
-				return responseNoteNotFound(c)
-			default:
-				return err
-			}
+			return noteError(c, err)
 		}
-
 		return c.JSON(res)
 	})
 
@@ -92,16 +99,8 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 
 		res, err := app.CreateNote(data.Title, data.Content)
 		if err != nil {
-			switch err {
-			case internal.ErrTitleInvalid:
-				return responseTitleInvalid(c)
-			case internal.ErrTitleExists:
-				return responseTitleExists(c)
-			default:
-				return err
-			}
+			return noteError(c, err)
 		}
-
 		return c.JSON(res)
 	})
 
@@ -110,7 +109,6 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 		if err != nil {
 			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("invalid title: %w", err).Error())
 		}
-		title = strings.TrimSpace(title)
 
 		var newData internal.NotePatchModel
 		if err := c.BodyParser(&newData); err != nil {
@@ -119,15 +117,8 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 
 		res, err := app.UpdateNote(title, newData)
 		if err != nil {
-			// except InvalidTitleError:
-			//     return invalid_title_response
-			// except FileExistsError:
-			//     return title_exists_response
-			// except FileNotFoundError:
-			//     return note_not_found_response
-			return err
+			return noteError(c, err)
 		}
-
 		return c.JSON(res)
 	})
 
@@ -138,11 +129,7 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 		}
 
 		if err := app.DeleteNote(title); err != nil {
-			// except InvalidTitleError:
-			//     return invalid_title_response
-			// except FileNotFoundError:
-			//     return note_not_found_response
-			return err
+			return noteError(c, err)
 		}
 
 		return nil
@@ -172,13 +159,13 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 	fapp.Get("/api/search", func(c *fiber.Ctx) error {
 		term := c.Query("term")
 		sort := fun.
-			Switch[internal.Sort, string](c.Query("sort"), internal.SortScore).
+			Switch(c.Query("sort"), internal.SortScore).
 			Case(internal.SortScore, "score").
 			Case(internal.SortTitle, "title").
 			Case(internal.SortLastModified, "lastModified").
 			End()
 		order := fun.
-			Switch[internal.Order, string](c.Query("order"), internal.OrderDesc).
+			Switch(c.Query("order"), internal.OrderDesc).
 			Case(internal.OrderDesc, "desc").
 			Case(internal.OrderAsc, "asc").
 			End()
@@ -194,35 +181,33 @@ func setupApp(fapp *fiber.App, cfg config.Config, app internal.App) {
 
 	if os.Getenv("DEBUG") != "" {
 		fapp.Get("/api/debug/index", func(c *fiber.Ctx) error {
-			return c.JSON(app.Index)
+			data, err := app.DebugIndex()
+			if err != nil {
+				return err
+			}
+			return c.Type("json").Send(data)
 		})
 	}
 
 	fapp.Static("/", "./flatnotes/dist")
 	fapp.Static("/static", filepath.Join(cfg.DataPath, "static"))
 
-	// Serves files relative to the data directory so that images placed next
-	// to a note (e.g. ![](img.png)) can be loaded by <img> tags. Authenticated
-	// via the "token" cookie; path traversal is blocked.
 	fapp.Get("/attachments/*", func(c *fiber.Ctx) error {
-		rel, err := url.PathUnescape(strings.TrimPrefix(c.Params("*"), "/"))
+		rel, err := url.PathUnescape(c.Params("*"))
+		if err != nil || !filepath.IsLocal(rel) {
+			return fiber.ErrBadRequest
+		}
+		file, err := os.OpenInRoot(cfg.DataPath, filepath.FromSlash(rel))
 		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+			return fiber.ErrNotFound
 		}
-		cwd, err := os.Getwd()
-		if err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		info, err := file.Stat()
+		if err != nil || !info.Mode().IsRegular() {
+			file.Close()
+			return fiber.ErrNotFound
 		}
-		abs := filepath.Join(cwd, cfg.DataPath, filepath.FromSlash(rel))
-		resolved, err := filepath.Rel(filepath.Join(cwd, cfg.DataPath), abs)
-		if err != nil || resolved == ".." || strings.HasPrefix(resolved, ".."+string(filepath.Separator)) {
-			return fiber.NewError(fiber.StatusForbidden, "path outside data directory")
-		}
-		info, err := os.Stat(abs)
-		if err != nil || info.IsDir() {
-			return fiber.NewError(fiber.StatusNotFound, "not found")
-		}
-		return c.SendFile(abs)
+		c.Type(strings.TrimPrefix(filepath.Ext(rel), "."))
+		return c.SendStream(file, int(info.Size()))
 	})
 }
 
@@ -230,7 +215,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 	app := fiber.New(fiber.Config{
 		ErrorHandler: func(c *fiber.Ctx, err error) error {
 			if e, ok := err.(*fiber.Error); ok {
-				if e.Code == fiber.StatusNotFound {
+				if e.Code == fiber.StatusNotFound && !strings.HasPrefix(c.Path(), "/api/") && !strings.HasPrefix(c.Path(), "/attachments/") {
 					return c.Redirect("/")
 				}
 

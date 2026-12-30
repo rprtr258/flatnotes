@@ -1,0 +1,136 @@
+import { afterEach, beforeEach, expect, test } from "bun:test";
+import { browser } from "./vue-test-setup";
+import { createApp } from "vue";
+import App from "./src/components/App.vue";
+import { resolveConfirm } from "./src/composables/useModal";
+import { eventBus } from "./src/eventBus";
+
+const settle = () => Bun.sleep(0);
+let app: ReturnType<typeof createApp>;
+let pending: ReturnType<typeof Promise.withResolvers<Response>>;
+let writes: { path: string; body: { newContent: string } }[];
+const originalFetch = globalThis.fetch;
+const note = (title: string, content: string) => Response.json({ title, content, lastModified: 1 });
+
+beforeEach(async () => {
+  history.replaceState(null, "", "/note/A");
+  writes = [];
+  pending = Promise.withResolvers<Response>();
+  globalThis.fetch = async (path, options) => {
+    if (options.method === "GET") return note(String(path).split("/").pop()!, "original");
+    writes.push({ path, body: JSON.parse(options.body) });
+    return pending.promise;
+  };
+  document.body.innerHTML = '<div id="app"></div>';
+  app = createApp(App);
+  app.mount("#app");
+  await settle();
+});
+
+afterEach(() => {
+  app.unmount();
+  globalThis.fetch = originalFetch;
+});
+
+function edit(value: string) {
+  const input = document.querySelector("textarea")!;
+  input.value = value;
+  input.dispatchEvent(new browser.Event("input"));
+}
+
+test("a delayed save cannot replace newer edits", async () => {
+  edit("first");
+  await Bun.sleep(1050);
+  expect(writes).toHaveLength(1);
+  edit("second");
+  const first = pending;
+  pending = Promise.withResolvers<Response>();
+  first.resolve(note("A", "first"));
+  await settle();
+  expect(document.querySelector("textarea")!.value).toBe("second");
+  expect(window.onbeforeunload).toBeTruthy();
+  await Bun.sleep(1050);
+  expect(writes[1].body.newContent).toBe("second");
+  pending.resolve(note("A", "second"));
+  await settle();
+  expect(window.onbeforeunload).toBeNull();
+});
+
+for (const href of ["/", "/note/B"]) {
+  test("navigation flushes pending edits before opening " + href, async () => {
+    edit("unsaved");
+    eventBus.emit("navigate", { href });
+    await settle();
+    expect(writes).toHaveLength(1);
+    expect(writes[0].path).toBe("/api/notes/A");
+    expect(writes[0].body.newContent).toBe("unsaved");
+    pending.resolve(note("A", "unsaved"));
+    await settle();
+    expect(location.pathname).toBe(href);
+    if (href === "/note/B") expect(document.querySelector("textarea")!.value).toBe("original");
+  });
+}
+
+test("a conflict keeps the unsaved draft open", async () => {
+  edit("draft");
+  eventBus.emit("navigate", { href: "/" });
+  pending.resolve(Response.json({ message: "duplicate" }, { status: 409 }));
+  await settle();
+  expect(location.pathname).toBe("/note/A");
+  expect(document.querySelector("textarea")!.value).toBe("draft");
+  expect(window.onbeforeunload).toBeTruthy();
+});
+
+test("creating a note queues subsequent edits as a PATCH", async () => {
+  eventBus.emit("navigate", { href: "/new" });
+  await settle();
+  const title = document.querySelector<HTMLInputElement>(".title-input")!;
+  title.value = "new note";
+  title.dispatchEvent(new browser.Event("input"));
+  edit("first");
+  eventBus.emit("navigate", { href: "/" });
+  await settle();
+  expect(writes[0].path).toBe("/api/notes");
+  edit("second");
+  const first = pending;
+  pending = Promise.withResolvers<Response>();
+  first.resolve(note("new note", "first"));
+  await settle();
+  expect(writes).toHaveLength(2);
+  expect(writes[1].path).toBe("/api/notes/new%20note");
+  expect(writes[1].body.newContent).toBe("second");
+  pending.resolve(note("new note", "second"));
+  await settle();
+  expect(location.pathname).toBe("/");
+});
+
+test("a new note cannot inherit text from a saved draft", async () => {
+  edit("saved");
+  eventBus.emit("navigate", { href: "/new" });
+  pending.resolve(note("A", "saved"));
+  await settle();
+  expect(location.pathname).toBe("/new");
+  expect(document.querySelector("textarea")!.value).toBe("");
+});
+
+test("back navigation waits for save and stays on the draft on failure", async () => {
+  edit("draft");
+  history.replaceState(null, "", "/");
+  window.dispatchEvent(new browser.PopStateEvent("popstate"));
+  await settle();
+  expect(writes[0].body.newContent).toBe("draft");
+  pending.resolve(Response.json({}, { status: 409 }));
+  await settle();
+  expect(location.pathname).toBe("/note/A");
+  expect(document.querySelector("textarea")!.value).toBe("draft");
+});
+
+test("explicit discard cancels autosave", async () => {
+  edit("discard");
+  document.querySelector<HTMLButtonElement>("button:last-child")!.click();
+  resolveConfirm(true);
+  await settle();
+  expect(location.pathname).toBe("/");
+  expect(writes).toHaveLength(0);
+  expect(window.onbeforeunload).toBeNull();
+});

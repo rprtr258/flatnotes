@@ -17,7 +17,7 @@ type diagnostic struct {
 // Run executes all health checks and prints results to stdout.
 // Intended to be extended with more checks over time; each check is a
 // function that prints its findings to the terminal.
-func Run(app internal.App) {
+func Run(app *internal.App) {
 	diagnostics := iter.Concat(
 		checkNoteLinks(app.Notes, app.Dir),
 	).Slice()

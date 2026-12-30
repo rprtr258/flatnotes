@@ -8,6 +8,7 @@ import (
 )
 
 func TestIsValidTitle(t *testing.T) {
+	t.Parallel()
 	for _, title := range []string{"folder/sub note"} {
 		require.True(t, isValidTitle(title))
 	}
@@ -22,6 +23,7 @@ func TestIsValidTitle(t *testing.T) {
 }
 
 func TestNestedNotes(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 	app := use(New(dir))(t)
 
@@ -55,6 +57,7 @@ func TestNestedNotes(t *testing.T) {
 }
 
 func TestNestedSearch(t *testing.T) {
+	t.Parallel()
 	dir := t.TempDir()
 
 	app := use(New(dir))(t)

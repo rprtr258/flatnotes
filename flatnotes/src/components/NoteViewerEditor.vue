@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted, onBeforeUnmount } from "vue";
+import { ref, watch, onBeforeUnmount } from "vue";
 import * as constants from "../constants";
 import { eventBus } from "../eventBus";
 import LoadingIndicator from "./LoadingIndicator.vue";
@@ -11,245 +11,162 @@ import { toast } from "../composables/useToast";
 import { msgBoxConfirm } from "../composables/useModal";
 import type { NoteContentResponseModel } from "../types";
 
-const props = withDefaults(
-  defineProps<{
-    titleToLoad?: string | null;
-  }>(),
-  {
-    titleToLoad: null,
-    authType: null,
-  },
-);
-
+const props = defineProps<{ titleToLoad?: string | null }>();
 const emit = defineEmits<{ "note-deleted": [] }>();
 
-let saveTimeout: number | null = null;
 const currentNote = ref<Note | null>(null);
-const titleInput = ref<string | null>(null);
-const initialContent = ref<string | null>(null);
+const titleInput = ref("");
+const initialContent = ref("");
+const editorKey = ref(0);
 const noteLoadFailed = ref(false);
 const noteLoadFailedIcon = ref<string | null>(null);
 const noteLoadFailedMessage = ref("Failed to load Note");
-
 const markdownEditor = ref<{ getContent: () => string } | null>(null);
 
-function loadNote(title: string): void {
+let timer: number | undefined;
+let inFlight: Promise<boolean> | null = null;
+let discarded = false;
+let deleting = false;
+
+watch(() => props.titleToLoad, async (title, _, onCleanup) => {
+  if (currentNote.value && title === currentNote.value.title) return;
+  let stale = false;
+  onCleanup(() => { stale = true; });
+  currentNote.value = null;
   noteLoadFailed.value = false;
-  api<NoteContentResponseModel>(`/api/notes/${encodeURIComponent(title)}`)
-    .then((response) => {
-      currentNote.value = new Note(response.title, response.lastModified, response.content);
-      enterEditMode();
-    })
-    .catch((error) => {
-      const err = error as ApiError;
-      if (err.handled) {
-        return;
-      } else if (err.status === 404) {
-        noteLoadFailedIcon.value = "file-earmark-x";
-        noteLoadFailedMessage.value = "Note not found";
-        noteLoadFailed.value = true;
-      } else {
-        eventBus.emit("unhandled-server-error", { error });
-        noteLoadFailed.value = true;
-      }
-    });
-}
-
-function setBeforeUnloadConfirmation(enable = true): void {
-  if (enable) {
-    window.onbeforeunload = () => true;
-  } else {
-    window.onbeforeunload = null;
+  discarded = false;
+  try {
+    const data = title ? await api<NoteContentResponseModel>(`/api/notes/${encodeURIComponent(title)}`) : null;
+    if (stale) return;
+    currentNote.value = data ? new Note(data.title, data.lastModified, data.content) : new Note();
+    titleInput.value = currentNote.value.title;
+    initialContent.value = currentNote.value.content ?? "";
+    editorKey.value++;
+  } catch (error) {
+    if (stale) return;
+    noteLoadFailed.value = true;
+    if (error instanceof ApiError && error.status === 404) {
+      noteLoadFailedIcon.value = "file-earmark-x";
+      noteLoadFailedMessage.value = "Note not found";
+    } else {
+      eventBus.emit("unhandled-server-error", { error });
+    }
   }
-}
+}, { immediate: true });
 
-function enterEditMode(): void {
-  if (!currentNote.value) return;
-  titleInput.value = currentNote.value.title;
-  initialContent.value = currentNote.value.content ?? "";
-}
-
-function getEditorContent(): string | null {
-  if (markdownEditor.value) {
-    return markdownEditor.value.getContent();
-  }
-  return null;
-}
-
-function clearSaveTimeout(): void {
-  if (saveTimeout != null) {
-    clearTimeout(saveTimeout);
-  }
+function dirty(): boolean {
+  const note = currentNote.value;
+  return !!note && !!markdownEditor.value && (
+    titleInput.value.trim() !== note.title ||
+    markdownEditor.value.getContent() !== (note.content ?? "")
+  );
 }
 
 function scheduleSave(): void {
-  clearSaveTimeout();
-  setBeforeUnloadConfirmation(true);
-  saveTimeout = window.setTimeout(saveNote, 1000);
+  if (discarded || deleting) return;
+  window.clearTimeout(timer);
+  window.onbeforeunload = () => true;
+  timer = window.setTimeout(() => void flush(false), 1000);
 }
 
-
-function existingTitleToast(): void {
-  toast("A note with this title already exists. Please try again with a new title.", { variant: "danger" });
-}
-
-function saveNoteResponseHandler(response: NoteContentResponseModel): void {
-  localStorage.removeItem(currentNote.value!.title);
-  currentNote.value = new Note(response.title, response.lastModified, response.content);
-  titleInput.value = response.title;
-  initialContent.value = response.content ?? "";
-  setBeforeUnloadConfirmation(false);
-  eventBus.emit("update-note-title", { title: currentNote.value.title });
-  history.replaceState(null, "", currentNote.value.href);
-  noteSavedToast();
-}
-
-function noteSavedToast(): void {
-  toast("Note saved ✓", { variant: "success" });
-}
-
-function saveNote(): void {
-  const newContent = getEditorContent();
-
-  // Title Validation
-  if (typeof titleInput.value === "string") {
-    titleInput.value = titleInput.value.trim();
-  }
-  if (!titleInput.value) {
-    // Nothing to save without a title; wait for the user to type one.
-    return;
-  }
-
-  const reservedCharacters = /[<>:"\\|?*]/;
-  if (reservedCharacters.test(titleInput.value)) {
-    toast('Due to filename restrictions, the following characters are not allowed in a note title: <>:"\\|?*', {
-      variant: "danger",
-    });
-    return;
-  }
-
-  if (currentNote.value!.lastModified == null) {
-    // New Note
-    api<NoteContentResponseModel>(`/api/notes`, {
-      body: {
-        title: titleInput.value,
-        content: newContent,
-      },
-    })
-      .then(saveNoteResponseHandler)
-      .catch((error) => {
-        const err = error as ApiError;
-        if (err.handled) {
-          return;
-        } else if (err.status === 409) {
-          existingTitleToast();
-        } else {
-          eventBus.emit("unhandled-server-error", { error });
-        }
-      });
-  } else if (newContent !== currentNote.value!.content || titleInput.value !== currentNote.value!.title) {
-    // Modified Note
-    api<NoteContentResponseModel>(`/api/notes/${encodeURIComponent(currentNote.value!.title)}`, {
-      method: "PATCH",
-      body: {
-        newTitle: titleInput.value,
-        newContent: newContent,
-      },
-    })
-      .then(saveNoteResponseHandler)
-      .catch((error) => {
-        const err = error as ApiError;
-        if (err.handled) {
-          return;
-        } else if (err.status === 409) {
-          existingTitleToast();
-        } else {
-          eventBus.emit("unhandled-server-error", { error });
-        }
-      });
-  } else {
-    // No change
-    return;
+async function save(note: Note, title: string, content: string): Promise<boolean> {
+  try {
+    const response = note.lastModified == null
+      ? await api<NoteContentResponseModel>("/api/notes", { body: { title, content } })
+      : await api<NoteContentResponseModel>(`/api/notes/${encodeURIComponent(note.title)}`, {
+          method: "PATCH", body: { newTitle: title, newContent: content },
+        });
+    // Only advance the saved snapshot. The user may still be typing.
+    currentNote.value = new Note(response.title, response.lastModified, response.content);
+    if (titleInput.value.trim() === title) titleInput.value = response.title;
+    if (note.title !== response.title || note.lastModified == null) {
+      eventBus.emit("update-note-title", { title: response.title });
+    }
+    if (!dirty()) toast("Note saved ✓", { variant: "success" });
+    return true;
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 409) {
+      toast("A note with this title already exists. Please choose another title.", { variant: "danger" });
+    } else if (error instanceof ApiError && error.status === 400) {
+      toast("Invalid note title.", { variant: "danger" });
+    } else {
+      eventBus.emit("unhandled-server-error", { error });
+    }
+    return false;
   }
 }
 
-function cancelNote(): void {
-  localStorage.removeItem(currentNote.value!.title);
+// Navigation waits for every outstanding edit. Autosave leaves newer edits
+// to their debounce timer. All callers share the same in-flight request.
+async function flush(leaving = true): Promise<boolean> {
+  if (deleting) return false;
+  if (discarded) return true;
+  window.clearTimeout(timer);
+  while (inFlight || dirty()) {
+    if (!inFlight) {
+      const title = titleInput.value.trim();
+      if (!title) {
+        if (leaving) toast("Give the note a title or press Cancel to discard it.", { variant: "danger" });
+        return false;
+      }
+      inFlight = save(currentNote.value!, title, markdownEditor.value!.getContent())
+        .finally(() => { inFlight = null; });
+    }
+    if (!await inFlight) return false;
+    if (!leaving && dirty()) {
+      scheduleSave();
+      return true;
+    }
+  }
+  window.onbeforeunload = null;
+  return true;
+}
+defineExpose({ flush });
+
+function closeNote(): void {
+  discarded = true;
+  window.clearTimeout(timer);
+  window.onbeforeunload = null;
   eventBus.emit("navigate", { href: constants.basePaths.home });
 }
 
-function confirmCancelNote(): void {
-  const newContent = getEditorContent();
-  if (
-    newContent !== currentNote.value!.content ||
-    titleInput.value !== currentNote.value!.title
-  ) {
-    msgBoxConfirm(
-      `Are you sure you want to close the note '${currentNote.value!.title}' without saving?`,
-      {
-        centered: true,
-        title: "Confirm Closure",
-        okVariant: "warning",
-      },
-    ).then((response) => {
-      if (response === true) {
-        cancelNote();
-      }
-    });
+async function confirmCancelNote(): Promise<void> {
+  window.clearTimeout(timer);
+  if (inFlight) await inFlight;
+  if (!dirty() || await msgBoxConfirm("Close the note without saving your changes?", {
+    title: "Confirm Closure", okVariant: "warning",
+  })) {
+    closeNote();
   } else {
-    cancelNote();
+    scheduleSave();
   }
 }
 
-function deleteNote(): void {
-  msgBoxConfirm(`Are you sure you want to delete the note '${currentNote.value!.title}'?`, {
-    centered: true,
-    title: "Confirm Deletion",
-    okVariant: "danger",
-  }).then((response) => {
-    if (response === true) {
-      api<void>(`/api/notes/${encodeURIComponent(currentNote.value!.title)}`, {
-        method: "DELETE",
-      })
-        .then(() => {
-          emit("note-deleted");
-          eventBus.emit("navigate", { href: constants.basePaths.home });
-        })
-        .catch((error) => {
-          if (!(error as ApiError).handled) {
-            eventBus.emit("unhandled-server-error", { error });
-          }
-        });
-    }
-  });
-}
-
-function init(): void {
-  currentNote.value = null;
-  if (props.titleToLoad) {
-    loadNote(props.titleToLoad);
-  } else {
-    currentNote.value = new Note();
-    enterEditMode();
+async function deleteNote(): Promise<void> {
+  window.clearTimeout(timer);
+  if (inFlight) await inFlight;
+  const note = currentNote.value!;
+  if (!await msgBoxConfirm(`Delete the note '${note.title}'?`, {
+    title: "Confirm Deletion", okVariant: "danger",
+  })) {
+    if (dirty()) scheduleSave();
+    return;
+  }
+  deleting = true;
+  try {
+    await api<void>(`/api/notes/${encodeURIComponent(note.title)}`, { method: "DELETE" });
+    emit("note-deleted");
+    deleting = false;
+    closeNote();
+  } catch (error) {
+    deleting = false;
+    eventBus.emit("unhandled-server-error", { error });
   }
 }
-
-watch(
-  () => props.titleToLoad,
-  () => {
-    if (props.titleToLoad !== currentNote.value?.title) {
-      init();
-    }
-  },
-);
-
-onMounted(() => {
-  init();
-});
 
 onBeforeUnmount(() => {
-  clearSaveTimeout();
-  setBeforeUnloadConfirmation(false);
+  window.clearTimeout(timer);
+  window.onbeforeunload = null;
 });
 </script>
 
@@ -282,6 +199,7 @@ onBeforeUnmount(() => {
         <div class="d-flex">
           <!-- Delete -->
           <button
+            v-if="currentNote.lastModified != null"
             type="button"
             class="bttn"
             @click="deleteNote"
@@ -299,7 +217,8 @@ onBeforeUnmount(() => {
       <!-- Editor -->
       <div class="note flex-grow-1">
         <MarkdownEditor
-          :initial-value="initialContent ?? ''"
+          :key="editorKey"
+          :initial-value="initialContent"
           :note-title="currentNote?.title ?? ''"
           ref="markdownEditor"
           @change="scheduleSave"
