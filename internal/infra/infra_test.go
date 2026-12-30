@@ -1,7 +1,9 @@
 package infra
 
 import (
+	"encoding/json"
 	"io"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -53,4 +55,37 @@ func TestNoteAPI(t *testing.T) {
 			require.Contains(t, string(data), tc.contains)
 		})
 	}
+}
+
+func TestNoteSearchAPI(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	app, err := internal.New(dir)
+	require.NoError(t, err)
+	server := fiber.New()
+	setupApp(server, config.Config{DataPath: dir}, app)
+	request := func(method, path, body string, status int, result any) {
+		t.Helper()
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := server.Test(req)
+		require.NoError(t, err)
+		defer resp.Body.Close()
+		require.Equal(t, status, resp.StatusCode)
+		if result != nil {
+			require.NoError(t, json.NewDecoder(resp.Body).Decode(result))
+		}
+	}
+	const body = `{"title":"Folder/Note","content":"orange"}`
+	var created internal.NoteContentResponseModel
+	request(http.MethodPost, "/api/notes", body, http.StatusOK, &created)
+	require.Equal(t, "Folder/Note", created.Title)
+	require.Equal(t, "orange", created.Content)
+	request(http.MethodPost, "/api/notes", body, http.StatusConflict, nil)
+	var hits []internal.SearchResultModel
+	request(http.MethodGet, "/api/search?term=orange", "", http.StatusOK, &hits)
+	require.Len(t, hits, 1)
+	require.Equal(t, created.Title, hits[0].Title)
+	request(http.MethodDelete, "/api/notes/Folder/Note", "", http.StatusOK, nil)
+	request(http.MethodGet, "/api/notes/Folder/Note", "", http.StatusNotFound, nil)
 }

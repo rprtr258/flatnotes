@@ -28,8 +28,6 @@ var md = goldmark.New(goldmark.WithExtensions(gmext.Linkify))
 
 // isAbsoluteLink reports whether url has a scheme or is protocol-relative.
 func isAbsoluteLink(u string) bool {
-	// _,err:=url.Parse(u)
-	// return err==nil
 	if strings.HasPrefix(u, "//") {
 		return true
 	}
@@ -204,10 +202,6 @@ func checkRelativeLinks(dir string, links []noteLink) iter.Seq[diagnostic] {
 	}
 }
 
-// httpClient is a shared client with a short timeout for probing remote
-// links. HEAD is sent first (cheap); servers that reject it fall back to
-// GET. A link is unavailable if the request errors or returns a status
-// >= 400.
 var httpClient = &http.Client{Timeout: 10 * time.Second}
 
 const (

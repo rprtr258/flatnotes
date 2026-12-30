@@ -1,9 +1,6 @@
 <p align="center">
   <img src="docs/logo.svg" width="300px"></img>
 </p>
-<p align="center">
-  <img alt="Docker Pulls" src="https://img.shields.io/docker/pulls/dullage/flatnotes?style=for-the-badge">
-</p>
 
 A self-hosted, database-less note-taking web app that utilises a flat folder of markdown files for storage.
 
@@ -36,13 +33,19 @@ This build has no authentication. Anyone with access can read, edit and delete n
 
 ### Using Docker
 ```shell
+mkdir -p data
 docker run -d \
-  -e "PUID=1000" \
-  -e "PGID=1000" \
   -v "$(pwd)/data:/data" \
-  -p "8080:8080" \
-  dullage/flatnotes:latest
+  -p "127.0.0.1:8080:8080" \
+  ghcr.io/rprtr258/flatnotes:latest
 ```
 
 ### Using Docker Compose
-[docker-compose.yaml](./docker-compose.yaml)
+Save [docker-compose.yaml](./docker-compose.yaml) in an empty directory and run
+
+```shell
+mkdir -p data
+docker compose up -d
+```
+
+Both methods serve flatnotes at [http://localhost:8080](http://localhost:8080) and persist notes in `./data`. Use `docker compose down` to stop the Compose service.
