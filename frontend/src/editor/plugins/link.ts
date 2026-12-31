@@ -195,24 +195,18 @@ function normalizeUrl(url: string): string {
   return "https://" + url;
 }
 
-// Navigates to a link href. Note routes go through the SPA navigate event
-// (so ctrl/cmd-click still opens a new tab via the app's handler); everything
-// else — external URLs, static files, attachments — opens in a new tab.
-function openLink(href: string, event?: MouseEvent): void {
-  if (href.startsWith("/note/")) {
-    eventBus.emit("navigate", {href, event});
-  } else {
-    window.open(href, "_blank", "noopener,noreferrer");
+function linkMark(href: string): Decoration {
+  if (/^javascript:/i.test(href.replace(/[\t\n\r]/g, ""))) return Decoration.mark({});
+  const attributes: Record<string, string> = {href, contenteditable: "false"};
+  if (!href.startsWith("/note/")) {
+    attributes.target = "_blank";
+    attributes.rel = "noopener noreferrer";
   }
+  return Decoration.mark({tagName: "a", class: "sb-link", attributes});
 }
 
-// Resolves a clicked node to a navigation href. Handles bracketed Links
-// (`[text](url)` / `[[note]]`) and bare/autolink URLs (a `URL` node, whether
-// standalone or inside an `Autolink` — the URL text is the address).
-function resolveClickHref(state: EditorState, node: SyntaxNode): string | null {
-  if (node.name === "Link") return linkHref(state, node);
-  if (node.name === "URL") return normalizeUrl(state.sliceDoc(node.from, node.to));
-  return null;
+function renderedLink(event: MouseEvent): HTMLAnchorElement | null {
+  return event.target instanceof Element ? event.target.closest<HTMLAnchorElement>("a.sb-link") : null;
 }
 
 // Hides the surrounding markup of inline links, renders images inline, and
@@ -269,7 +263,7 @@ export function linkPlugin(): Extension {
           decorations.push({
             from: node.from,
             to: node.to,
-            value: Decoration.mark({class: "sb-link"}),
+            value: linkMark(normalizeUrl(state.sliceDoc(node.from, node.to))),
           });
           return;
         }
@@ -277,6 +271,8 @@ export function linkPlugin(): Extension {
         if (isCursorInRange(state, node.from, node.to)) return;
         const range = linkTextRange(state, node);
         if (range === null) return; // autolink or unrecognised shape: leave raw
+        const href = linkHref(state, node.node);
+        if (href === null) return false;
         // Hide the leading markup ("[") and trailing markup ("](url)").
         decorations.push({
           from: node.from,
@@ -286,7 +282,7 @@ export function linkPlugin(): Extension {
         decorations.push({
           from: range.textFrom,
           to: range.textTo,
-          value: Decoration.mark({class: "sb-link"}),
+          value: linkMark(href),
         });
         decorations.push({
           from: range.textTo,
@@ -300,33 +296,16 @@ export function linkPlugin(): Extension {
       true,
     );
   });
-  // Clicking a rendered link navigates to its address instead of moving the
-  // cursor. Handled on mousedown (CodeMirror places the cursor on mousedown,
-  // so returning true here is what actually suppresses that).
   const clickHandler = EditorView.domEventHandlers({
-    mousedown(event: MouseEvent, view: EditorView): boolean {
-      if (event.button !== 0) return false;
-      const domTarget = event.target;
-      if (!(domTarget instanceof Element) || domTarget.closest(".sb-link") === null) {
-        return false;
-      }
-      const pos = view.posAtCoords({x: event.clientX, y: event.clientY});
-      if (pos === null) return false;
-      let target: SyntaxNode | null = null;
-      for (
-        let n: SyntaxNode | null = syntaxTree(view.state).resolve(pos, 1);
-        n !== null;
-        n = n.parent
-      ) {
-        if (n.name === "Link" || n.name === "URL") {
-          target = n;
-          break;
-        }
-      }
-      if (target === null) return false;
-      const href = resolveClickHref(view.state, target);
-      if (href === null || href === "") return false;
-      openLink(href, event);
+    // Keep CodeMirror from moving the cursor and removing the anchor before click.
+    mousedown(event) {
+      return event.button === 0 && renderedLink(event) !== null;
+    },
+    click(event) {
+      if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return false;
+      const href = renderedLink(event)?.getAttribute("href");
+      if (href?.startsWith("/note/") !== true) return false;
+      eventBus.emit("navigate", {href, event});
       return true;
     },
   });
