@@ -26,7 +26,7 @@ Bun.plugin({
             render() { return h("textarea", { onInput: () => this.$emit("change") }) }
           }`};
       }
-      if (!/\/(App|NavBar|Doctor|TreeExplorer|NoteViewerEditor|SearchResults|RecentlyModified|LoadingIndicator|Icon|Modal)\.vue$/.test(path)) {
+      if (!/\/(App|NavBar|Doctor|NoteInspector|TreeExplorer|NoteViewerEditor|SearchResults|RecentlyModified|LoadingIndicator|Icon|Modal)\.vue$/.test(path)) {
         return {loader: "js", contents: "export default { render: () => null }"};
       }
       const {descriptor} = parse(await Bun.file(path).text(), {filename: path});

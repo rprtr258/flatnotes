@@ -1,4 +1,6 @@
 import {mockFetch} from "./vue-test-setup.js";
+import NoteInspector from "./src/components/NoteInspector.vue";
+import {Note} from "./src/classes.js";
 import TreeExplorer from "./src/components/TreeExplorer.vue";
 import {removeNote, saveNote} from "./src/notes.js";
 import {afterEach, expect, test} from "bun:test";
@@ -101,7 +103,7 @@ test("virtual folders use the explorer tree and root CONFIG appears once", async
   root.querySelector<HTMLButtonElement>("[aria-label=\"docs\"]")?.click();
   await Bun.sleep(0);
   expect(Array.from(root.querySelectorAll(".tree-row .label"), el => el.textContent))
-    .toEqual([".meta", "docs", "CONFIG", "QUERY", "CONFIG.resolved", "DOCTOR", "CONFIG"]);
+    .toEqual([".meta", "docs", "CONFIG", "QUERY", "CONFIG.resolved", "DOCTOR", "TAGS", "CONFIG"]);
   expect(root.querySelectorAll("a[href=\"/note/CONFIG\"]").length).toBe(1);
   expect(root.querySelector("a[href=\"/note/.meta/docs/CONFIG\"]")).not.toBeNull();
 });
@@ -134,4 +136,12 @@ test.each(["input", "blurred", "keyup"])("Escape closes a modal (%s)", async sce
   const type = scenario === "keyup" ? "keyup" : "keydown";
   document.activeElement?.dispatchEvent(new window.KeyboardEvent(type, {key:"Escape", bubbles:true}));
   expect(open.value).toBe(false);
+});
+
+test("inspector links YAML and inline tags to the tag index", () => {
+  const root = document.createElement("div");
+  app = createApp(NoteInspector, {note: new Note(), content: "---\ntags: [C++]\n---\n#Дом"});
+  app.mount(root);
+  expect(Array.from(root.querySelectorAll("a.tag"), el => el.getAttribute("href")))
+    .toEqual(["/note/.meta/TAGS#c%2B%2B", "/note/.meta/TAGS#" + encodeURIComponent("дом")]);
 });

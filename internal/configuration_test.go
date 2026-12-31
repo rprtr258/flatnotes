@@ -73,3 +73,17 @@ func TestVirtualNotes(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "existing", string(data))
 }
+
+func TestTagIndex(t *testing.T) {
+	t.Parallel()
+	app, err := New(t.TempDir())
+	require.NoError(t, err)
+	defer app.Close()
+	_, err = app.CreateNote("A note", "---\ntags: [Work, Дом]\n---\n#work #Work `#ignored`")
+	require.NoError(t, err)
+	_, err = app.CreateNote("B/Page", "#work")
+	require.NoError(t, err)
+	index, err := app.GetNote(".meta/TAGS")
+	require.NoError(t, err)
+	require.Equal(t, "# work\n\n- [A note](/note/A%20note)\n- [B/Page](/note/B/Page)\n\n# дом\n\n- [A note](/note/A%20note)\n", index.Content)
+}

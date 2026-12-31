@@ -11,6 +11,9 @@ import PropertyTree from "./PropertyTree.vue";
 const props = defineProps<{note: Note, content: string}>();
 defineEmits<{jump: [line: number]}>();
 const info = computed(() => describeNote(props.content));
+function tagHref(tag: string) {
+  return "/note/.meta/TAGS#" + encodeURIComponent(tag.trim().replace(/\s+/g, " ").toLowerCase());
+}
 const backlinks = ref<Note[]>([]);
 const failed = ref(false);
 type Links = {groups: {rows: {note:string}[]}[], truncated:boolean};
@@ -47,7 +50,8 @@ watch(() => props.note.lastModified === null ? "" : props.note.title, async (tit
       <div v-if="info.tags.length" class="property">
         <span>Tags</span>
         <div class="d-flex flex-wrap gap-1">
-          <span v-for="tag in info.tags" :key="tag" class="tag">#{{ tag }}</span>
+          <a v-for="tag in info.tags" :key="tag" class="tag" :href="tagHref(tag)"
+            @click.prevent="eventBus.emit('navigate',{href:tagHref(tag),event:$event})">#{{ tag }}</a>
         </div>
       </div>
     </details>

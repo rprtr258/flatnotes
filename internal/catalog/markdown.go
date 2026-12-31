@@ -11,6 +11,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/rprtr258/fun/set"
 	"github.com/yuin/goldmark"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
@@ -152,7 +153,7 @@ func (s *Snapshot) parse(title string, src []byte, rev string) row {
 		s.AddDiagnostic("error", "invalid-frontmatter", name, 1, 1, err.Error(), "")
 	}
 	starts := lineStarts(src)
-	anchors := map[string]bool{}
+	anchors := set.New[string](0)
 	s.anchors[title] = anchors
 	// Only prose is eligible for wiki links, tags and lint heuristics.
 	prose := bytes.Repeat([]byte(" "), len(src))
@@ -169,7 +170,7 @@ func (s *Snapshot) parse(title string, src []byte, rev string) row {
 		case *ast.Text:
 			copy(prose[n.Segment.Start:n.Segment.Stop], src[n.Segment.Start:n.Segment.Stop])
 		case *ast.Heading:
-			anchors[slug(inlineText(n, src))] = true
+			anchors.Add(slug(inlineText(n, src)))
 		case *ast.FencedCodeBlock:
 			if n.Parent().Kind() != ast.KindDocument {
 				break

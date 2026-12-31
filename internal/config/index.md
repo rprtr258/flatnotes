@@ -28,6 +28,7 @@ Manual links are relative to the note, e.g. `![Map](../assets/map.png)` inside B
 - [Configuration schema](/note/.meta/docs/CONFIG)
 - [Active settings](/note/.meta/CONFIG.resolved)
 - [Query language and recipes](/note/.meta/docs/QUERY)
+- [Browse tags](/note/.meta/TAGS)
 - [Check notes and attachments](/note/.meta/DOCTOR)
 
 Only CONFIG.md is stored on disk. The .meta/ pages are read-only.
