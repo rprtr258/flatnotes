@@ -1,4 +1,4 @@
-export type NoteResponse = {
+type NoteResponse = {
   title: string,
   lastModified: number,
 };
@@ -16,7 +16,7 @@ export type SearchResultModel = {
   tagMatches: string[] | null,
 };
 
-export type TodoItem = {
+type TodoItem = {
   text: string,
   done: boolean,
 };

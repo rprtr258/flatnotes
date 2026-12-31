@@ -25,12 +25,8 @@ function getNotes(): void {
     },
   })
     .then((response) => {
-      notes.value = [];
-      if (response.length) {
-        response.forEach((searchResult) => {
-          notes.value!.push(new SearchResult(searchResult));
-        });
-      } else {
+      notes.value = response.map(item => new SearchResult(item));
+      if (!notes.value.length) {
         loadingFailedMessage.value = "Click the 'New' button at the top of the page to add your first note";
         loadingFailedIcon.value = "pencil";
         loadingFailed.value = true;
@@ -42,25 +38,15 @@ function getNotes(): void {
     });
 }
 
-function getTags(): void {
-  loadingFailed.value = false;
-  api<string[]>("/api/tags")
-    .then((response) => {
-      tags.value = [];
-      if (response.length) {
-        response.forEach((tag) => {
-          tags.value!.push(tag);
-        });
-      } else {
-        loadingFailedMessage.value = "No tags";
-        loadingFailedIcon.value = "pencil";
-        loadingFailed.value = true;
-      }
-    })
-    .catch((error) => {
-      loadingFailed.value = true;
-      eventBus.emit("unhandled-server-error", { error });
-    });
+const tagsFailed = ref(false);
+
+async function getTags(): Promise<void> {
+  try {
+    tags.value = await api<string[]>("/api/tags");
+  } catch (error) {
+    tagsFailed.value = true;
+    eventBus.emit("unhandled-server-error", { error });
+  }
 }
 
 function openNote(href: string, event?: Event): void {
@@ -107,6 +93,8 @@ onMounted(() => {
       </div>
       <div class="d-flex flex-column align-items-center">
         <p class="mini-header mb-1">TAGS</p>
+        <span v-if="tagsFailed">Failed to load tags</span>
+        <span v-else-if="tags?.length === 0">No tags</span>
         <a
           v-for="tag in tags"
           :key="tag"

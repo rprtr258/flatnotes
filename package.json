@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "knip": "knip",
     "typecheck": "vue-tsc --noEmit"
   },
   "author": "Adam Dullage",
@@ -15,13 +16,11 @@
   "dependencies": {
     "bootstrap": "5.3.9",
     "bootstrap-icons": "1.13.2",
-    "codemirror": "^6.0.2",
     "@codemirror/state": "^6.7.6",
     "@codemirror/view": "^6.43.15",
     "@codemirror/language": "^6.13.1",
     "@codemirror/commands": "^6.11.1",
     "@codemirror/search": "^6.7.2",
-    "@codemirror/autocomplete": "^6.20.4",
     "@codemirror/lang-markdown": "^6.5.2",
     "@codemirror/language-data": "^6.5.2",
     "@lezer/common": "^1.5.6",
@@ -36,12 +35,10 @@
     "@types/node": "26.6.6",
     "@vitejs/plugin-vue": "6.0.11",
     "happy-dom": "21.0.4",
+    "knip": "^6.59.0",
     "sass": "1.108.2",
     "typescript": "5.9.3",
     "vite": "8.3.8",
     "vue-tsc": "3.3.14"
-  },
-  "htmlnano": {
-    "minifySvg": false
   }
 }

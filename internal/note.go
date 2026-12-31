@@ -16,14 +16,6 @@ import (
 
 const _markdownExt = ".md"
 
-type InvalidTitleError struct {
-	message string
-}
-
-func (e *InvalidTitleError) Error() string {
-	return fmt.Sprintf("specified title is invalid: %q", e.message)
-}
-
 type NoteDocument struct {
 	Title   string
 	Content string

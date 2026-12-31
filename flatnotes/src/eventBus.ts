@@ -1,8 +1,8 @@
 import mitt from "mitt";
 
-export type NavigatePayload = { href: string; event?: Event };
+type NavigatePayload = { href: string; event?: Event };
 
-export type AppEvents = {
+type AppEvents = {
   navigate: NavigatePayload;
   "unhandled-server-error": { error: unknown };
   "update-note-title": { title: string };
