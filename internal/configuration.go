@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"context"
 	_ "embed"
 	"errors"
 	"fmt"
@@ -10,6 +11,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/rprtr258/flatnotes/internal/config"
+	"github.com/rprtr258/flatnotes/internal/query"
 )
 
 //go:embed config/index.md
@@ -111,8 +113,14 @@ func (app *App) systemNote(title string) (NoteContentResponseModel, error) {
 		}
 		fmt.Fprintf(&b, "\n```yaml\n%s```\n", values)
 		content = b.String()
-	case ".meta/DOCTOR", ".meta/docs/QUERY":
-		content = "# " + title
+	case ".meta/DOCTOR":
+		snapshot, err := app.Snapshot(context.Background(), false)
+		if err != nil {
+			return NoteContentResponseModel{}, err
+		}
+		content = snapshot.Doctor()
+	case ".meta/docs/QUERY":
+		content = query.Docs
 	default:
 		return NoteContentResponseModel{}, ErrNotFound
 	}

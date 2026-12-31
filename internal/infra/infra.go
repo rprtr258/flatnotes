@@ -97,6 +97,7 @@ func uploadAsset(c *fiber.Ctx, dir string) error {
 }
 
 func setupApp(fapp *fiber.App, cfg config.Config, app *internal.App) {
+	registerProgramRoutes(fapp, app)
 	root := func(c *fiber.Ctx) error {
 		html, err := os.ReadFile("flatnotes/dist/index.html")
 		if err != nil {
