@@ -6,16 +6,12 @@ import {eventBus} from "../eventBus";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import Icon from "../ui/Icon.vue";
 import {vTooltip} from "../ui/tooltip";
-import {SearchResult} from "../classes";
-import api from "../api";
-import type {SearchResultModel} from "../types";
+import type {SearchResult} from "../classes";
+import {useNoteSearch, useResultSelection} from "../composables/useNoteSearch";
 
 const props = defineProps<{ searchTerm: string | null; modal?: boolean }>();
 
-const searchFailed = ref(false);
-const searchFailedMessage = ref("Failed to load Search Results");
-const searchFailedIcon = ref<string | null>(null);
-const searchResults = ref<SearchResult[] | null>(null);
+const {results: searchResults, failed} = useNoteSearch(() => props.searchTerm);
 const searchResultsIncludeHighlights = computed(() => searchResults.value?.some(result => result.includesHighlights));
 const sortBy = ref<constants.SearchSortOption>(constants.searchSortOptions.score);
 const showHighlights = ref(true);
@@ -45,6 +41,13 @@ const resultsGrouped = computed<ResultGroup[]>(() => {
   }
 });
 
+const orderedResults = computed(() => resultsGrouped.value.flatMap(group => group.searchResults));
+const {selected, select, move, openSelected} = useResultSelection(
+  orderedResults, result => openNote(result.href),
+);
+
+defineExpose({ move, openSelected });
+
 watch(sortBy, (value) => {
   if (!props.modal) helpers.setSearchParam(constants.params.sortBy, String(value));
 });
@@ -55,33 +58,11 @@ watch(showHighlights, (value) => {
 
 watch(
   () => props.searchTerm,
-  async (term, _, onCleanup) => {
-    let stale = false;
-    onCleanup(() => { stale = true; });
-
+  () => {
     if (!props.modal) {
       const sort = helpers.getSearchParam(constants.params.sortBy);
       sortBy.value = sortOptions.find(option => String(option) === sort) ?? constants.searchSortOptions.score;
       showHighlights.value = helpers.getSearchParamBool(constants.params.showHighlights) ?? true;
-    }
-    searchResults.value = null;
-    searchFailed.value = false;
-    searchFailedIcon.value = null;
-    searchFailedMessage.value = "Failed to load Search Results";
-
-    try {
-      const response = await api<SearchResultModel[]>("/api/search", { params: { term: term || "*" } });
-      if (stale) return;
-      searchResults.value = response.map(item => new SearchResult(item));
-      if (!response.length) {
-        searchFailedIcon.value = "search";
-        searchFailedMessage.value = "No Results";
-        searchFailed.value = true;
-      }
-    } catch (error) {
-      if (stale) return;
-      searchFailed.value = true;
-      eventBus.emit("unhandled-server-error", { error });
     }
   },
   { immediate: true },
@@ -144,16 +125,16 @@ function openNote(href: string, event?: Event): void {
 </script>
 
 <template>
-  <div class="mb-4">
+  <div ref="container" class="mb-4">
     <!-- Searching -->
     <div
       v-if="searchResults == null || searchResults.length === 0"
       class="h-100 d-flex flex-column justify-content-center"
     >
       <LoadingIndicator
-        :failed="searchFailed"
-        :failed-icon="searchFailedIcon ?? undefined"
-        :failed-message="searchFailedMessage"
+        :failed="searchResults !== null"
+        :failed-icon="failed ? undefined : 'search'"
+        :failed-message="failed ? 'Failed to load Search Results' : 'No Results'"
       />
     </div>
     <div v-else>
@@ -187,7 +168,8 @@ function openNote(href: string, event?: Event): void {
           v-for="result in group.searchResults"
           :key="result.title"
           class="bttn result"
-          :class="{ 'mb-3': searchResultsIncludeHighlights && showHighlights }"
+          :class="{ selected: result === selected, 'mb-3': searchResultsIncludeHighlights && showHighlights }"
+          @mousemove="select(result)"
         >
           <a :href="result.href" @click.prevent="openNote(result.href, $event)">
             <div class="d-flex justify-content-between">
@@ -227,6 +209,10 @@ function openNote(href: string, event?: Event): void {
   font-size: 32px;
   color: var(--colour-text-very-muted);
   margin-bottom: 8px;
+}
+
+.result.bttn.selected {
+  background-color: var(--colour-background-highlight);
 }
 
 .result p {

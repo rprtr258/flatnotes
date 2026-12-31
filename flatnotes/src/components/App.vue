@@ -34,6 +34,8 @@ const noteTitle = ref<string | null>(null);
 const openFolder = ref(false);
 const searchTerm = ref<string | null>(null);
 const darkTheme = ref(false);
+const pageResults = ref<InstanceType<typeof SearchResults> | null>(null);
+const modalResults = ref<InstanceType<typeof SearchResults> | null>(null);
 const modalTerm = ref("");
 const searchModalOpen = ref(false);
 const openModalOpen = ref(false);
@@ -253,12 +255,17 @@ onUnmounted(() => {
   <div class="d-flex flex-column h-100">
     <!-- Search Modal -->
     <Modal v-model="searchModalOpen" :hide-header="true" :hide-footer="true">
-      <SearchInput :initial-value="modalTerm" @search="modalTerm = $event" @submit="search" />
-      <SearchResults :search-term="modalTerm" modal class="mt-2 overflow-auto" style="max-height: 60vh" />
+      <SearchInput
+        :initial-value="modalTerm"
+        @search="modalTerm = $event"
+        @move="modalResults?.move($event)"
+        @open="modalResults?.openSelected()"
+      />
+      <SearchResults ref="modalResults" :search-term="modalTerm" modal class="mt-2 overflow-auto" style="max-height: 60vh" />
     </Modal>
 
     <!-- Open Modal (Ctrl+K) -->
-    <OpenModal v-model="openModalOpen" />
+    <OpenModal v-if="openModalOpen" v-model="openModalOpen" />
 
     <!-- Nav Bar -->
     <NavBar
@@ -310,12 +317,13 @@ onUnmounted(() => {
             :initial-value="searchTerm ?? undefined"
             :class="currentView === views.home ? 'search-input mb-4' : 'mb-1'"
             @search="search"
-            @submit="search"
+            @move="pageResults?.move($event)"
+            @open="pageResults?.openSelected()"
           />
           <div v-if="currentView === views.home">
             <RecentlyModified class="recently-modified" :max-notes="5" />
           </div>
-          <SearchResults v-else :search-term="searchTerm" class="flex-grow-1" />
+          <SearchResults v-else ref="pageResults" :search-term="searchTerm" class="flex-grow-1" />
         </div>
 
         <!-- Todos -->

@@ -2,8 +2,8 @@
 import {ref, watch, onMounted, onUnmounted} from "vue";
 import {eventBus} from "../eventBus";
 
-const props = defineProps<{ initialValue?: string }>();
-const emit = defineEmits<{ search: [term: string]; submit: [term: string] }>();
+const props = defineProps<{ initialValue?: string; compact?: boolean; placeholder?: string }>();
+const emit = defineEmits<{ search: [term: string]; move: [delta: number]; open: [] }>();
 const query = ref(props.initialValue ?? "");
 const includeHighlightClass = ref(false);
 const input = ref<HTMLInputElement | null>(null);
@@ -24,7 +24,17 @@ watch(query, value => {
 
 function submit() {
   window.clearTimeout(timer);
-  emit("submit", query.value.trim());
+  const term = query.value.trim();
+  if (term !== (props.initialValue ?? "")) emit("search", term);
+  else emit("open");
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.isComposing || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+  event.preventDefault();
+  if (query.value.trim() === (props.initialValue ?? "")) {
+    emit("move", event.key === "ArrowDown" ? 1 : -1);
+  }
 }
 
 let highlightTimer: number | undefined;
@@ -38,7 +48,7 @@ function highlightSearchInput(): void {
 onMounted(() => {
   input.value?.focus();
 
-  eventBus.on("highlight-search-input", highlightSearchInput);
+  if (!props.compact) eventBus.on("highlight-search-input", highlightSearchInput);
 });
 
 onUnmounted(() => {
@@ -51,21 +61,33 @@ onUnmounted(() => {
 <template>
   <form @submit.prevent="submit" class="w-100">
     <input
-      id="search-input"
+      :id="compact ? undefined : 'search-input'"
       ref="input"
       type="text"
       inputmode="search"
-      class="form-control"
-      :class="{ highlight: includeHighlightClass }"
-      placeholder="Search"
+      :class="compact ? 'compact-input' : ['form-control', { highlight: includeHighlightClass }]"
+      :placeholder="placeholder ?? 'Search'"
       aria-label="Search notes"
       v-model="query"
+      @keydown="onKeydown"
     />
   </form>
 </template>
 
 <style lang="scss" scoped>
 @use "../colours";
+
+.compact-input {
+  width: 100%;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--colour-text);
+
+  &::placeholder {
+    color: var(--colour-text-very-muted);
+  }
+}
 
 @keyframes highlight {
   from {
