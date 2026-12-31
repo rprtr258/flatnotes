@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {ref, computed, onMounted, onUnmounted, watch, nextTick, ComponentPublicInstance} from "vue";
 import {eventBus} from "../eventBus.js";
+import {systemNotes} from "../systemNotes.js";
 import Icon from "../ui/Icon.vue";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import api from "../api.js";
@@ -22,6 +23,7 @@ type FlatRow = {
   title: string,
   depth: number,
   expanded: boolean,
+  hasIndex: boolean,
 };
 
 const notes = ref<SearchResultModel[] | null>(null);
@@ -67,7 +69,9 @@ function buildTree(titles: string[]): TreeNode[] {
 // ancestor directory is expanded.
 const rows = computed<FlatRow[]>(() => {
   if (notes.value === null) return [];
-  const tree = buildTree(notes.value.map((n) => n.title));
+  const titles = new Set(notes.value.map(n => n.title));
+  for (const note of systemNotes) titles.add(note.title);
+  const tree = buildTree([...titles]);
   const out: FlatRow[] = [];
   const walk = (nodes: TreeNode[], depth: number, ancestorsExpanded: boolean): void => {
     for (const node of nodes) {
@@ -80,6 +84,7 @@ const rows = computed<FlatRow[]>(() => {
         isDir: node.isDir,
         depth,
         expanded: isOpen,
+        hasIndex: node.isDir && titles.has(node.path + "/index"),
       });
       if (node.isDir) {
         walk(node.children, depth + 1, isOpen);
@@ -122,8 +127,10 @@ watch(
 );
 
 function navigate(row: FlatRow, event: Event): void {
+  // The virtual root has no index note and cannot create one.
+  if (row.path === ".meta") return toggle(row.path);
   if (row.isDir) expanded.value.add(row.path);
-  const href = noteHref(row.title) + (row.isDir ? "?folder" : "");
+  const href = noteHref(row.title) + (row.isDir && !row.path.startsWith(".meta/") ? "?folder" : "");
   eventBus.emit("navigate", {href, event});
 }
 
@@ -162,7 +169,6 @@ onUnmounted(() => eventBus.off("note-list-changed", getNotes));
         :show-loader="false"
         failed-message="Failed to load notes"
       />
-      <p v-else-if="rows.length === 0" class="empty px-2">No notes</p>
       <template v-else>
         <component
           :is="row.isDir ? 'div' : 'a'"
@@ -184,7 +190,10 @@ onUnmounted(() => eventBus.off("note-list-changed", getNotes));
           >
             <Icon :name="row.expanded ? 'caret-down-fill' : 'caret-right-fill'" />
           </button>
-          <Icon :name="row.isDir ? 'folder' : 'file-text'" />
+          <Icon v-if="row.path === '.meta'" name="folder-symlink" />
+          <Icon v-else-if="row.hasIndex" name="folder-fill" title="Open index.md" />
+          <Icon v-else-if="!row.isDir && row.path.startsWith('.meta/')" name="file-earmark-lock" />
+          <Icon v-else :name="row.isDir ? 'folder' : 'file-text'" />
           <span class="label">{{ row.name }}</span>
         </component>
       </template>

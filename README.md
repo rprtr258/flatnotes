@@ -34,7 +34,7 @@ Flatnotes rebuilds its search index and parsed Markdown cache from your files. Y
 
 ## Configuration and queries
 
-Open the **System** section in the note tree or use Ctrl+K. The read-only guide
+Open the `.meta` folder in the note tree or use Ctrl+K. The read-only guide
 at `.meta/docs/index.md` covers folder indexes, links and attachments. Flatnotes
 reserves `.meta/` for virtual notes. Keep your own files outside this directory.
 
