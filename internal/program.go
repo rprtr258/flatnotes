@@ -64,7 +64,7 @@ func (app *App) SetTask(title, revision string, line int, done bool) error {
 	if err != nil {
 		return err
 	}
-	if fmt.Sprintf("%x", sha256.Sum256([]byte(content))) != revision {
+	if contentRevision(content) != revision {
 		return ErrStaleTask
 	}
 	updated, err := catalog.Toggle(content, line, done)
@@ -76,4 +76,8 @@ func (app *App) SetTask(title, revision string, line int, done bool) error {
 	}
 	_, err = app.updateNote(title, NotePatchModel{NewContent: &updated})
 	return err
+}
+
+func contentRevision(content string) string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(content)))
 }

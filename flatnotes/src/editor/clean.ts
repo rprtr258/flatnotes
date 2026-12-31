@@ -1,3 +1,4 @@
+import {queryPlugin} from "./plugins/query.js";
 import {Extension} from "@codemirror/state";
 import {lineWrapperPlugin} from "./lineWrapper.js";
 import {linkPlugin} from "./plugins/link.js";
@@ -14,6 +15,7 @@ export function cleanPlugins(): Extension[] {
     emphasisPlugin(),
     taskPlugin(),
     tablePlugin(),
+    queryPlugin(),
     frontmatterPlugin(),
   ];
 }
