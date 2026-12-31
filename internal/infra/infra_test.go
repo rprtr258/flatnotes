@@ -41,7 +41,12 @@ func TestNoteAPI(t *testing.T) {
 		{"DELETE", "/api/notes/A", "", 404, ""},
 		{"GET", "/attachments/image.png", "", 200, "image"},
 		{"POST", "/api/token", "{}", 404, ""},
-		{"GET", "/api/config", "", 404, ""},
+		{"GET", "/api/config", "", 200, "settings"},
+		{"GET", "/api/config/schema", "", 200, "additionalProperties"},
+		{"POST", "/api/config/validate", `{"content":"~~~yaml config\nui: null\n~~~"}`, 200, "Expected object"},
+		{"POST", "/api/notes", `{"title":"CONFIG","content":"~~~yaml config\nui: null\n~~~"}`, 422, "issues"},
+		{"GET", "/api/notes/CONFIG", "", 404, ""},
+		{"GET", "/api/notes/.meta/docs/CONFIG", "", 200, "lineNumbers"},
 	} {
 		t.Run(tc.method+" "+tc.path, func(t *testing.T) {
 			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))

@@ -31,6 +31,9 @@ func (app *App) getNotes(w directoryWatch) ([]Note, error) {
 		if err != nil {
 			return err
 		}
+		if d.IsDir() && path == filepath.Join(app.Dir, ".meta") {
+			return filepath.SkipDir
+		}
 		if d.IsDir() && w != nil {
 			w.add(path)
 		}

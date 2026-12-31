@@ -40,6 +40,10 @@ var (
 )
 
 func noteError(c *fiber.Ctx, err error) error {
+	var invalid *internal.InvalidConfig
+	if errors.As(err, &invalid) {
+		return c.Status(fiber.StatusUnprocessableEntity).JSON(fiber.Map{"message": invalid.Error(), "issues": invalid.Issues})
+	}
 	switch {
 	case errors.Is(err, internal.ErrTitleInvalid):
 		return responseTitleInvalid(c)
@@ -114,6 +118,19 @@ func setupApp(fapp *fiber.App, cfg config.Config, app *internal.App) {
 	noteTitle := func(c *fiber.Ctx) (string, error) {
 		return url.PathUnescape(strings.TrimPrefix(c.Params("*"), "/"))
 	}
+
+	fapp.Get("/api/config", func(c *fiber.Ctx) error { return c.JSON(app.Configuration()) })
+	fapp.Get("/api/config/schema", func(c *fiber.Ctx) error { return c.JSON(config.Schema()) })
+	fapp.Post("/api/config/validate", func(c *fiber.Ctx) error {
+		var draft struct {
+			Content string `json:"content"`
+		}
+		if err := c.BodyParser(&draft); err != nil {
+			return fiber.ErrBadRequest
+		}
+		_, issues := config.Parse(draft.Content)
+		return c.JSON(fiber.Map{"issues": issues})
+	})
 
 	// Get a specific note.
 	fapp.Get("/api/notes/*", func(c *fiber.Ctx) error {
