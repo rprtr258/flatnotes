@@ -10,6 +10,7 @@ A self-hosted, database-less note-taking web app that utilises a flat folder of 
 
 * [Design Principle](#design-principle)
 * [Features](#features)
+* [Configuration and queries](#configuration-and-queries)
 * [Getting Started](#getting-started)
   * [Using Docker](#using-docker)
   * [Using Docker Compose](#using-docker-compose)
@@ -22,7 +23,7 @@ flatnotes is designed to be a distraction-free note-taking app that puts your no
 
 Another key design principle is not to take your notes hostage. Your notes are just markdown files. There's no database, proprietary formatting, complicated folder structures or anything like that. You're free at any point to just move the files elsewhere and use another app.
 
-Equally, the only thing flatnotes caches is the search index and that's incrementally synced on every search (and when flatnotes first starts). This means that you're free to add, edit & delete the markdown files outside of flatnotes even whilst flatnotes is running.
+Flatnotes rebuilds its search index and parsed Markdown cache from your files. You can add, edit and delete Markdown files outside of flatnotes while it is running.
 
 ## Features
 * Drop files onto a note to insert Markdown links at the drop position. PNG, JPEG, GIF, WebP and BMP images display inline. Files within the upload limit are stored in the shared `assets/` directory under `FLATNOTES_PATH`.
@@ -30,6 +31,47 @@ Equally, the only thing flatnotes caches is the search index and that's incremen
 * Note "tagging" functionality.
 * Light/dark themes.
 * Restful API.
+
+## Configuration and queries
+
+Open the **System** section in the note tree or use Ctrl+K. The read-only guide
+at `.meta/docs/index.md` covers folder indexes, links and attachments. Flatnotes
+reserves `.meta/` for virtual notes. Keep your own files outside this directory.
+
+Edit `CONFIG.md` in the data directory to override defaults. Settings in later
+blocks take precedence. Open `.meta/docs/CONFIG.md` for the schema and
+`.meta/CONFIG.resolved.md` for active settings.
+
+```yaml config
+ui:
+  theme: dark
+editor:
+  lineNumbers: true
+```
+
+Add a query block to any note to list open tasks. See the [query guide](internal/query/QUERY.md) for
+field types, filters and examples.
+
+```query
+from tasks
+where not done
+group by note
+```
+
+Open `.meta/DOCTOR.md` to scan current files for broken links, unused attachments,
+invalid queries and other issues. The same checks and queries run offline using
+the application binary. Commands use `FLATNOTES_PATH` by default.
+
+```sh
+flatnotes query 'from notes where tags like ".*project.*"' --dir ./data --format json
+flatnotes query 'from links where target = current.title' --dir ./data --note Books/Dune
+flatnotes check ./data
+```
+
+External HTTP(S) checks send requests to linked sites. To allow them, set
+`FLATNOTES_ALLOW_EXTERNAL_CHECKS=1` in the process environment and add
+`doctor: {externalLinks: true}` to a configuration block. Start a check manually
+from DOCTOR or run `flatnotes check --external ./data`.
 
 ## Getting Started
 This build has no authentication. Anyone with access can upload files and read, edit and delete notes. Keep the service on a trusted network or restrict access through a reverse proxy. The notes directory is configured with `FLATNOTES_PATH` (default `/data`).
