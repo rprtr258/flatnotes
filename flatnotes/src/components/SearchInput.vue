@@ -1,27 +1,30 @@
 <script setup lang="ts">
 import {ref, watch, onMounted, onUnmounted} from "vue";
-import * as constants from "../constants";
 import {eventBus} from "../eventBus";
-import Icon from "../ui/Icon.vue";
-import {toast} from "../composables/useToast";
 
 const props = defineProps<{ initialValue?: string }>();
-
-const searchTermInput = ref<string | null>(null);
+const emit = defineEmits<{ search: [term: string]; submit: [term: string] }>();
+const query = ref(props.initialValue ?? "");
 const includeHighlightClass = ref(false);
 const input = ref<HTMLInputElement | null>(null);
+let timer: number | undefined;
 
-function search(): void {
-  if (searchTermInput.value) {
-    searchTermInput.value = searchTermInput.value.trim();
-  }
-  if (searchTermInput.value) {
-    eventBus.emit("navigate", {
-      href: `${constants.basePaths.search}?${constants.params.searchTerm}=${encodeURIComponent(searchTermInput.value)}`,
-    });
-  } else {
-    toast("Please enter a search term ✘", { variant: "danger" });
-  }
+watch(() => props.initialValue, value => {
+  window.clearTimeout(timer);
+  if (query.value.trim() !== (value ?? "")) query.value = value ?? "";
+});
+
+watch(query, value => {
+  window.clearTimeout(timer);
+  const term = value.trim();
+  if (term === (props.initialValue ?? "")) return;
+  if (!term) emit("search", "");
+  else timer = window.setTimeout(() => emit("search", term), 150);
+});
+
+function submit() {
+  window.clearTimeout(timer);
+  emit("submit", query.value.trim());
 }
 
 let highlightTimer: number | undefined;
@@ -32,45 +35,32 @@ function highlightSearchInput(): void {
   }, 1500);
 }
 
-function init(): void {
-  searchTermInput.value = props.initialValue ?? null;
-}
-
-watch(
-  () => props.initialValue,
-  () => init(),
-);
-
 onMounted(() => {
   input.value?.focus();
-  input.value?.select();
+
   eventBus.on("highlight-search-input", highlightSearchInput);
-  init();
 });
 
 onUnmounted(() => {
+  window.clearTimeout(timer);
   eventBus.off("highlight-search-input", highlightSearchInput);
   if (highlightTimer) window.clearTimeout(highlightTimer);
 });
 </script>
 
 <template>
-  <form @submit.prevent="search" class="w-100">
-    <div class="input-group w-100">
-      <input
-        id="search-input"
-        ref="input"
-        type="text"
-        inputmode="search"
-        class="form-control"
-        :class="{ highlight: includeHighlightClass }"
-        placeholder="Search"
-        v-model="searchTermInput"
-      />
-      <button class="btn" type="submit">
-        <Icon name="search" />
-      </button>
-    </div>
+  <form @submit.prevent="submit" class="w-100">
+    <input
+      id="search-input"
+      ref="input"
+      type="text"
+      inputmode="search"
+      class="form-control"
+      :class="{ highlight: includeHighlightClass }"
+      placeholder="Search"
+      aria-label="Search notes"
+      v-model="query"
+    />
   </form>
 </template>
 
@@ -90,14 +80,6 @@ onUnmounted(() => {
 .highlight {
   animation-name: highlight;
   animation-duration: 1.5s;
-}
-
-.btn {
-  border: 1px solid var(--colour-border);
-
-  svg, .bi {
-    color: var(--colour-text);
-  }
 }
 
 #search-input {
