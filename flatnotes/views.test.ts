@@ -1,3 +1,5 @@
+import TreeExplorer from "./src/components/TreeExplorer.vue";
+import {removeNote, saveNote} from "./src/notes";
 import {afterEach, expect, test} from "bun:test";
 import {createApp, h, ref, type App} from "vue";
 import SearchResults from "./src/components/SearchResults.vue";
@@ -47,4 +49,41 @@ test("unmounting an open modal restores body scrolling", () => {
   app.unmount();
   app = undefined;
   expect(document.body.classList.contains("modal-open")).toBe(false);
+});
+
+test("explorer reflects creates, moves and deletes even when an older search finishes last", async () => {
+  const initial = Promise.withResolvers<Response>();
+  let titles: string[] = [];
+  globalThis.fetch = async (path, options) => {
+    if (options.method === "GET") return Response.json(titles.map(title => ({title})));
+    if (options.method === "DELETE") {
+      titles = [];
+      return new Response(null, {status: 204});
+    }
+    const body = JSON.parse(options.body);
+    const title = body.newTitle ?? body.title;
+    titles = [title];
+    return Response.json({title, lastModified: 1});
+  };
+  const server = globalThis.fetch;
+  globalThis.fetch = () => initial.promise;
+  const root = document.createElement("div");
+  const activeTitle = ref<string | null>(null);
+  app = createApp(() => h(TreeExplorer, {activeTitle: activeTitle.value}));
+  app.mount(root);
+  globalThis.fetch = server;
+  const labels = () => Array.from(root.querySelectorAll(".tree-row .label"), el => el.textContent);
+  await saveNote(null, "A", "");
+  await Bun.sleep(0);
+  expect(labels()).toEqual(["A"]);
+  activeTitle.value = "folder/B";
+  await saveNote("A", "folder/B", "");
+  await Bun.sleep(0);
+  expect(labels()).toEqual(["folder", "B"]);
+  await removeNote("folder/B");
+  await Bun.sleep(0);
+  expect(labels()).toEqual([]);
+  initial.resolve(Response.json([{title: "old"}]));
+  await Bun.sleep(0);
+  expect(root.textContent).toContain("No notes");
 });

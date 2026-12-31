@@ -1,3 +1,4 @@
+import {resolveConfirm} from "./src/composables/useModal";
 import {afterEach, beforeEach, expect, test} from "bun:test";
 import {browser} from "./vue-test-setup";
 import {createApp} from "vue";
@@ -149,4 +150,23 @@ test("beforeunload warns only while edits are pending", () => {
   expect(unloading()).toBe(false);
   edit("original");
   expect(unloading()).toBe(true);
+});
+
+test("confirming deletion removes the open note from the explorer", async () => {
+  let deleted = false;
+  globalThis.fetch = async (path, options) => {
+    if (options.method === "DELETE") {
+      deleted = path === "/api/notes/A";
+      return new Response(null, {status: 204});
+    }
+    return Response.json(deleted ? [] : [{title: "A", lastModified: 1}]);
+  };
+  eventBus.emit("note-list-changed");
+  await settle();
+  expect(document.querySelector(".tree-row .label")?.textContent).toBe("A");
+  Array.from(document.querySelectorAll("button")).find(el => el.textContent?.trim() === "Delete")!.click();
+  resolveConfirm(true);
+  await settle();
+  expect(deleted).toBe(true);
+  expect(document.querySelector(".tree-row")).toBeNull();
 });

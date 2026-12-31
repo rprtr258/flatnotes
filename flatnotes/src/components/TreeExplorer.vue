@@ -146,11 +146,11 @@ function getNotes(): void {
 }
 
 onMounted(() => {
-  eventBus.on("update-note-title", getNotes);
+  eventBus.on("note-list-changed", getNotes);
   getNotes();
 });
 
-onUnmounted(() => eventBus.off("update-note-title", getNotes));
+onUnmounted(() => eventBus.off("note-list-changed", getNotes));
 </script>
 
 <template>
