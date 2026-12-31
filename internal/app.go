@@ -19,6 +19,7 @@ import (
 	"github.com/rprtr258/fun/set"
 	"github.com/rs/zerolog/log"
 
+	"github.com/rprtr258/flatnotes/internal/catalog"
 	"github.com/rprtr258/flatnotes/internal/config"
 	"github.com/rprtr258/flatnotes/internal/fts"
 )
@@ -73,6 +74,7 @@ func extractTags(content string) (string, set.Set[string]) {
 }
 
 type App struct {
+	catalog catalog.Cache
 	// Keep filesystem operations and the Notes/index snapshot consistent across requests.
 	mu           sync.Mutex
 	watch        directoryWatch
