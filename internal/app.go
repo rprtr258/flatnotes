@@ -109,7 +109,7 @@ type SearchResult struct {
 }
 
 func (app *App) newSearchResult(hit fts.Hit) (SearchResult, error) {
-	note, err := getNote(app.Dir, hit.ID)
+	note, err := app.getNote(hit.ID)
 	if err != nil {
 		return SearchResult{}, fmt.Errorf("get note %q: %w", hit.ID, err)
 	}
@@ -354,7 +354,7 @@ func (app *App) GetNote(title string) (NoteContentResponseModel, error) {
 	app.mu.Lock()
 	defer app.mu.Unlock()
 
-	note, err := getNote(app.Dir, title)
+	note, err := app.getNote(title)
 	if err != nil {
 		return NoteContentResponseModel{}, err
 	}
@@ -405,7 +405,7 @@ func (app *App) UpdateNote(title string, data NotePatchModel) (NoteContentRespon
 	app.mu.Lock()
 	defer app.mu.Unlock()
 
-	previous, err := getNote(app.Dir, title)
+	previous, err := app.getNote(title)
 	if err != nil {
 		return NoteContentResponseModel{}, err
 	}
@@ -443,7 +443,7 @@ func (app *App) DeleteNote(title string) error {
 	app.mu.Lock()
 	defer app.mu.Unlock()
 
-	note, err := getNote(app.Dir, title)
+	note, err := app.getNote(title)
 	if err != nil {
 		return err
 	}

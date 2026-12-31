@@ -1,14 +1,18 @@
 package internal
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/rprtr258/fun/set"
+)
 
 // Read all changed files before updating either the search index or the note snapshot.
 func (app *App) updateIndex() error {
-	notes, err := getNotes(app.Dir)
+	notes, err := app.getNotes()
 	if err != nil {
 		return fmt.Errorf("get notes: %w", err)
 	}
-	unchanged := make(map[string]bool, len(notes))
+	unchanged := set.New[string](len(notes))
 	var changed []NoteDocument
 	for _, note := range notes {
 		if previous, ok := app.Notes[note.Title]; ok {
@@ -17,7 +21,7 @@ func (app *App) updateIndex() error {
 				return err
 			}
 			if modified.Equal(previous.Modtime) {
-				unchanged[note.Title] = true
+				unchanged.Add(note.Title)
 				continue
 			}
 		}
@@ -30,7 +34,7 @@ func (app *App) updateIndex() error {
 
 	// Add accumulates term counts, so remove both deleted and replaced documents first.
 	for id := range app.Notes {
-		if !unchanged[id] {
+		if !unchanged.Contains(id) {
 			app.Index.Delete(id)
 			delete(app.Notes, id)
 		}
