@@ -7,7 +7,8 @@ type NoteResponseModel struct {
 
 type NoteContentResponseModel struct {
 	NoteResponseModel
-	Content string `json:"content"`
+	Content  string `json:"content"`
+	Revision string `json:"revision,omitempty"`
 }
 
 type NotePatchModel struct {

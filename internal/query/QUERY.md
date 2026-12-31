@@ -8,7 +8,7 @@ where tags like "book"
 sort modified desc
 ```
 
-The example above is a complete Markdown block. In an editable note, the result appears when the cursor leaves the block. **Edit query** reveals the source again. Only the block is saved to disk, so the list never needs a manual rewrite.
+The example above is a complete Markdown block. In an editable note, the result appears when the cursor leaves the block. Clicking the result text or moving the cursor into the block reveals the query for editing. Only the block is saved to disk, so the list never needs a manual rewrite.
 
 ## A task overview
 

@@ -368,7 +368,8 @@ func (app *App) GetNote(title string) (NoteContentResponseModel, error) {
 			Title:        note.Title,
 			LastModified: modtime.Unix(),
 		},
-		Content: content,
+		Content:  content,
+		Revision: contentRevision(content),
 	}, nil
 }
 
@@ -395,7 +396,8 @@ func (app *App) CreateNote(title, content string) (NoteContentResponseModel, err
 			Title:        note.Title,
 			LastModified: lastModified.Unix(),
 		},
-		Content: content,
+		Content:  content,
+		Revision: contentRevision(content),
 	}, nil
 }
 
@@ -455,7 +457,8 @@ func (app *App) updateNote(title string, data NotePatchModel) (NoteContentRespon
 			Title:        note.Title,
 			LastModified: doc.Modtime.Unix(),
 		},
-		Content: doc.Content,
+		Content:  doc.Content,
+		Revision: contentRevision(doc.Content),
 	}, nil
 }
 

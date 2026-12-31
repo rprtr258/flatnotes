@@ -57,6 +57,7 @@ func TestProgramAPI(t *testing.T) {
 	var result query.Result
 	require.NoError(t, json.Unmarshal([]byte(request("query", `{"text":"from tasks"}`, 200)), &result))
 	revision := result.Groups[0].Rows[1]["_revision"].(string)
+	require.Contains(t, request("notes/Work", "", 200), revision)
 	body := `{"revision":"` + revision + `","note":"Work","line":2,"done":true}`
 	request("tasks/set", body, 204)
 	content, err := os.ReadFile(filepath.Join(dir, "Work.md"))
