@@ -234,6 +234,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 		return fmt.Errorf("NewFlatnotes: %w", err)
 	}
 
+	defer appLogic.Close()
 	setupApp(app, cfg, appLogic)
 
 	go func() {

@@ -19,12 +19,15 @@ type Document interface {
 
 // Index is an inverted Index. It maps tokens to document IDs.
 type Index[D Document] struct {
-	mu sync.RWMutex
+	mu    sync.RWMutex
+	byDoc map[string][]posting
 	// Field -> Term -> Document ID -> Term count in document field
 	InvIndex map[string]map[string]map[string]int
 	// Field -> Term -> Term frequency among all documents field
 	TermFreq map[string]map[string]int
 }
+
+type posting struct{ field, term string }
 
 func NewIndex[D Document]() *Index[D] {
 	InvIndex := map[string]map[string]map[string]int{}
@@ -42,6 +45,7 @@ func NewIndex[D Document]() *Index[D] {
 	return &Index[D]{
 		mu:       sync.RWMutex{},
 		InvIndex: InvIndex,
+		byDoc:    make(map[string][]posting),
 		TermFreq: TermFreq,
 	}
 }
@@ -51,6 +55,9 @@ func (idx *Index[D]) add(field, term, docID string, cnt int) {
 		idx.InvIndex[field][term] = map[string]int{}
 	}
 
+	if idx.InvIndex[field][term][docID] == 0 {
+		idx.byDoc[docID] = append(idx.byDoc[docID], posting{field, term})
+	}
 	idx.InvIndex[field][term][docID] += cnt
 	idx.TermFreq[field][term] += cnt
 }
@@ -77,12 +84,16 @@ func (idx *Index[D]) Delete(id string) {
 	idx.mu.Lock()
 	defer idx.mu.Unlock()
 
-	for field, index := range idx.InvIndex {
-		for term, docs := range index {
-			idx.TermFreq[field][term] -= docs[id]
-			delete(docs, id)
+	for _, p := range idx.byDoc[id] {
+		docs := idx.InvIndex[p.field][p.term]
+		idx.TermFreq[p.field][p.term] -= docs[id]
+		delete(docs, id)
+		if len(docs) == 0 {
+			delete(idx.InvIndex[p.field], p.term)
+			delete(idx.TermFreq[p.field], p.term)
 		}
 	}
+	delete(idx.byDoc, id)
 }
 
 type Hit struct {

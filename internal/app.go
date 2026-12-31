@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 	"unicode"
+	"unicode/utf8"
 
 	"github.com/rprtr258/fun"
 	"github.com/rprtr258/fun/set"
@@ -72,10 +73,12 @@ func extractTags(content string) (string, set.Set[string]) {
 
 type App struct {
 	// Keep filesystem operations and the Notes/index snapshot consistent across requests.
-	mu    sync.Mutex
-	Dir   string
-	Index *fts.Index[NoteDocument]
-	Notes map[string]NoteDocument
+	mu          sync.Mutex
+	watch       directoryWatch
+	reconcileAt time.Time
+	Dir         string
+	Index       *fts.Index[NoteDocument]
+	Notes       map[string]NoteDocument
 }
 
 func New(dir string) (*App, error) {
@@ -94,33 +97,12 @@ func New(dir string) (*App, error) {
 	start := time.Now()
 	log.Info().Msg("started initial indexing")
 	if err := res.updateIndex(); err != nil {
+		res.Close()
 		return nil, fmt.Errorf("update index: %w", err)
 	}
 	log.Info().Dur("duration", time.Since(start)).Msg("finished initial indexing")
 
 	return &res, nil
-}
-
-type SearchResult struct {
-	Note
-	Score                              float64
-	TitleHighlights, ContentHighlights string
-	TagMatches                         []string
-}
-
-func (app *App) newSearchResult(hit fts.Hit) (SearchResult, error) {
-	note, err := app.getNote(hit.ID)
-	if err != nil {
-		return SearchResult{}, fmt.Errorf("get note %q: %w", hit.ID, err)
-	}
-
-	return SearchResult{
-		Note:              note,
-		Score:             hit.Score,
-		TitleHighlights:   highlight(note.Title, hit.Terms),
-		ContentHighlights: highlight(app.Notes[hit.ID].Content, hit.Terms),
-		TagMatches:        hit.Tags,
-	}, nil
 }
 
 // Use the same Unicode token boundaries and stemming as the index. Only the
@@ -137,14 +119,18 @@ func highlight(text string, terms []fts.Term) string {
 			if !slices.ContainsFunc(terms, func(q fts.Term) bool { return q.Term == term.Term }) {
 				continue
 			}
-			prefix := []rune(line[last:term.I])
-			if last == 0 && len(prefix) > 100 {
-				prefix = prefix[len(prefix)-100:]
-			}
-			if last != 0 && len(prefix) > 200 {
+			prefix := line[last:term.I]
+			if last == 0 {
+				start := len(prefix)
+				for i := 0; i < 100 && start > 0; i++ {
+					_, size := utf8.DecodeLastRuneInString(prefix[:start])
+					start -= size
+				}
+				prefix = prefix[start:]
+			} else if utf8.RuneCountInString(prefix) > 200 {
 				break
 			}
-			b.WriteString(html.EscapeString(string(prefix)))
+			b.WriteString(html.EscapeString(prefix))
 			b.WriteString(`<b class="match term0">`)
 			b.WriteString(html.EscapeString(line[term.I:term.J]))
 			b.WriteString("</b>")
@@ -156,8 +142,16 @@ func highlight(text string, terms []fts.Term) string {
 		if last == 0 {
 			continue
 		}
-		tail := []rune(line[last:])
-		b.WriteString(html.EscapeString(string(tail[:min(len(tail), 200)])))
+		tail := line[last:]
+		count := 0
+		for i := range tail {
+			if count == 200 {
+				tail = tail[:i]
+				break
+			}
+			count++
+		}
+		b.WriteString(html.EscapeString(tail))
 		lines = append(lines, b.String())
 		if len(lines) == 3 {
 			break
@@ -325,29 +319,20 @@ func (app *App) Search(
 		hits = fun.Subslice(0, limit, hits...)
 	}
 
-	return fun.MapErr[SearchResultModel](func(hit fts.Hit) (SearchResultModel, error) {
-		searchRes, err := app.newSearchResult(hit)
-		if err != nil {
-			return SearchResultModel{}, fmt.Errorf("map search result %v: %w", hit, err)
-		}
-
-		modtime, err := searchRes.LastModified()
-		if err != nil {
-			return SearchResultModel{}, fmt.Errorf("get last modified time %q: %w", searchRes.Title, err)
-		}
-
+	return fun.Map[SearchResultModel](func(hit fts.Hit) SearchResultModel {
+		doc := app.Notes[hit.ID]
 		toOption := func(s string) *string {
 			return fun.IF(s == "", nil, &s)
 		}
 		return SearchResultModel{
-			Score:             searchRes.Score,
-			Title:             searchRes.Title,
-			LastModified:      modtime.Unix(),
-			TitleHighlights:   toOption(searchRes.TitleHighlights),
-			ContentHighlights: toOption(searchRes.ContentHighlights),
-			TagMatches:        searchRes.TagMatches,
-		}, nil
-	}, hits...)
+			Score:             hit.Score,
+			Title:             doc.Title,
+			LastModified:      doc.Modtime.Unix(),
+			TitleHighlights:   toOption(highlight(doc.Title, hit.Terms)),
+			ContentHighlights: toOption(highlight(doc.Content, hit.Terms)),
+			TagMatches:        hit.Tags,
+		}
+	}, hits...), nil
 }
 
 func (app *App) GetNote(title string) (NoteContentResponseModel, error) {
@@ -392,6 +377,7 @@ func (app *App) CreateNote(title, content string) (NoteContentResponseModel, err
 		return NoteContentResponseModel{}, err
 	}
 
+	app.replace(document(title, content, lastModified))
 	return NoteContentResponseModel{
 		NoteResponseModel: NoteResponseModel{
 			Title:        note.Title,
@@ -416,20 +402,23 @@ func (app *App) UpdateNote(title string, data NotePatchModel) (NoteContentRespon
 			return NoteContentResponseModel{}, ErrTitleInvalid
 		}
 	}
-	if _, err := note.save(&previous, data.NewContent); err != nil {
+	modified, err := note.save(&previous, data.NewContent)
+	if err != nil {
 		return NoteContentResponseModel{}, err
 	}
-	// A replacement may have the same timestamp on coarse-grained filesystems.
 	app.invalidate(title)
-	if note.Title != title {
-		app.invalidate(note.Title)
+	var content string
+	if data.NewContent != nil {
+		content = *data.NewContent
+	} else {
+		content, err = note.GetContent()
+		if err != nil {
+			app.reconcileAt = time.Time{}
+			return NoteContentResponseModel{}, err
+		}
 	}
-
-	doc, err := toDocument(note)
-	if err != nil {
-		return NoteContentResponseModel{}, fmt.Errorf("get note data %q: %w", title, err)
-	}
-
+	doc := document(note.Title, content, modified)
+	app.replace(doc)
 	return NoteContentResponseModel{
 		NoteResponseModel: NoteResponseModel{
 			Title:        note.Title,

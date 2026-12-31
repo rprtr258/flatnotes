@@ -1,47 +1,111 @@
 package internal
 
 import (
+	"errors"
 	"fmt"
-
-	"github.com/rprtr258/fun/set"
+	"os"
+	"time"
 )
 
-// Read all changed files before updating either the search index or the note snapshot.
+type directoryWatch interface {
+	add(path string)
+	changes(root string) (map[string]bool, bool)
+	close()
+}
+
+func (app *App) replace(doc NoteDocument) {
+	app.invalidate(doc.Title)
+	app.Index.Add(doc)
+	app.Notes[doc.Title] = doc
+}
+
+// Call under app.mu. If a batch fails after consuming events, force a
+// reconciliation on the next request before serving any results.
 func (app *App) updateIndex() error {
-	notes, err := app.getNotes()
+	if app.watch != nil && time.Now().Before(app.reconcileAt) {
+		if dirty, ok := app.watch.changes(app.Dir); ok {
+			for title := range dirty {
+				if err := app.refresh(title); err != nil {
+					app.reconcileAt = time.Time{}
+					return err
+				}
+			}
+			return nil
+		}
+	}
+	deadline := app.reconcileAt
+	verifyContent := app.watch != nil || !time.Now().Before(app.reconcileAt)
+	if app.watch != nil {
+		app.watch.close()
+	}
+	app.watch = newWatch()
+	app.reconcileAt = time.Time{}
+	notes, err := app.getNotes(app.watch)
 	if err != nil {
 		return fmt.Errorf("get notes: %w", err)
 	}
-	unchanged := set.New[string](len(notes))
+	seen := make(map[string]bool, len(notes))
 	var changed []NoteDocument
 	for _, note := range notes {
-		if previous, ok := app.Notes[note.Title]; ok {
-			modified, err := note.LastModified()
-			if err != nil {
-				return err
-			}
-			if modified.Equal(previous.Modtime) {
-				unchanged.Add(note.Title)
-				continue
-			}
-		}
-		doc, err := toDocument(note)
+		modified, err := note.LastModified()
 		if err != nil {
-			return fmt.Errorf("get document %q: %w", note.Title, err)
+			return err
 		}
-		changed = append(changed, doc)
+		seen[note.Title] = true
+		old, ok := app.Notes[note.Title]
+		if !verifyContent && ok && modified.Equal(old.Modtime) {
+			continue
+		}
+		content, err := note.GetContent()
+		if err != nil {
+			return err
+		}
+		if ok && modified.Equal(old.Modtime) && old.Content == content {
+			continue
+		}
+		changed = append(changed, document(note.Title, content, modified))
 	}
-
-	// Add accumulates term counts, so remove both deleted and replaced documents first.
 	for id := range app.Notes {
-		if !unchanged.Contains(id) {
-			app.Index.Delete(id)
-			delete(app.Notes, id)
+		if !seen[id] {
+			app.invalidate(id)
 		}
 	}
-	app.Index.Add(changed...)
 	for _, doc := range changed {
-		app.Notes[doc.ID()] = doc
+		app.replace(doc)
+	}
+	if verifyContent {
+		deadline = time.Now().Add(time.Minute)
+	}
+	app.reconcileAt = deadline
+	return nil
+}
+
+func (app *App) refresh(title string) error {
+	note := Note{Title: title, NotesDir: app.Dir}
+	modified, err := note.LastModified()
+	if errors.Is(err, os.ErrNotExist) || errors.Is(err, ErrTitleInvalid) {
+		app.invalidate(title)
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	content, err := note.GetContent()
+	if err != nil {
+		return err
+	}
+	if old, ok := app.Notes[title]; !ok || old.Content != content || !old.Modtime.Equal(modified) {
+		app.replace(document(title, content, modified))
 	}
 	return nil
+}
+
+// Close releases directory watches when the application shuts down.
+func (app *App) Close() {
+	app.mu.Lock()
+	defer app.mu.Unlock()
+	if app.watch != nil {
+		app.watch.close()
+		app.watch = nil
+	}
 }
