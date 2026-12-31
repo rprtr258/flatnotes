@@ -1,8 +1,8 @@
-import type {Extension, EditorState} from "@codemirror/state";
-import {Decoration, type DecorationSet} from "@codemirror/view";
+import {Extension, EditorState} from "@codemirror/state";
+import {Decoration, DecorationSet} from "@codemirror/view";
 import {syntaxTree} from "@codemirror/language";
-import type {SyntaxNodeRef} from "@lezer/common";
-import {decoratorStateField} from "./util";
+import {SyntaxNodeRef} from "@lezer/common";
+import {decoratorStateField} from "./util.js";
 
 // Maps lezer markdown block node names to line CSS classes.
 const CLASS_MAP: Record<string, string> = {
@@ -23,15 +23,15 @@ const CLASS_MAP: Record<string, string> = {
 // Returns a line decoration for a block node, or undefined when the node has
 // no associated line class. Intended for use inside syntaxTree(state).iterate.
 function lineWrapper(
-  classes: Record<string, string>,
-): (node: SyntaxNodeRef) => void | { from: number; to: number; decoration: Decoration } {
+  classes: Partial<Record<string, string>>,
+): (node: SyntaxNodeRef) => void | { from: number, to: number, decoration: Decoration } {
   return (node) => {
     const cls = classes[node.name];
-    if (!cls) return;
+    if (cls === undefined) return;
     return {
       from: node.from,
       to: node.from,
-      decoration: Decoration.line({ class: cls }),
+      decoration: Decoration.line({class: cls}),
     };
   };
 }
@@ -39,12 +39,12 @@ function lineWrapper(
 // Plugin that wraps every recognised block line with its CSS class.
 export function lineWrapperPlugin(): Extension {
   return decoratorStateField((state: EditorState): DecorationSet => {
-    const decorations: { from: number; value: Decoration }[] = [];
+    const decorations: { from: number, value: Decoration }[] = [];
     const wrap = lineWrapper(CLASS_MAP);
     syntaxTree(state).iterate({
       enter(node) {
         const res = wrap(node);
-        if (res) decorations.push({ from: res.from, value: res.decoration });
+        if (res !== undefined) decorations.push({from: res.from, value: res.decoration});
       },
     });
     return Decoration.set(

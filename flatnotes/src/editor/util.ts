@@ -1,11 +1,11 @@
 import {
   StateField,
-  type Extension,
-  type EditorState,
+  Extension,
+  EditorState,
 } from "@codemirror/state";
-import {EditorView, Decoration, type DecorationSet} from "@codemirror/view";
+import {EditorView, Decoration, DecorationSet} from "@codemirror/view";
 
-// A fully invisible replacement decoration. Used to hide raw markdown markup
+// A fully invisible replacement decoration. It hides raw markdown markup
 // that has been rendered into a widget/line decoration.
 export const invisibleDecoration = Decoration.replace({});
 
@@ -17,7 +17,7 @@ export function decoratorStateField(
   return StateField.define<DecorationSet>({
     create,
     update(value, tr) {
-      if (tr.docChanged || tr.selection) return create(tr.state);
+      if (tr.docChanged || tr.selection !== undefined) return create(tr.state);
       return value;
     },
     provide: (f) => EditorView.decorations.from(f),

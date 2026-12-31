@@ -1,32 +1,32 @@
-import {computed, nextTick, useTemplateRef, ref, watch, type Ref} from "vue";
-import api from "../api";
-import {SearchResult} from "../classes";
-import {eventBus} from "../eventBus";
-import type {SearchResultModel} from "../types";
+import {computed, nextTick, useTemplateRef, ref, watch, Ref} from "vue";
+import api from "../api.js";
+import {SearchResult} from "../classes.js";
+import {eventBus} from "../eventBus.js";
+import {SearchResultModel} from "../types.js";
 
 export function useNoteSearch(term: () => string | null, limit?: number) {
   const results = ref<SearchResult[] | null>(null);
   const failed = ref(false);
 
   watch(term, async (value, _, onCleanup) => {
-    let stale = false;
-    onCleanup(() => { stale = true; });
+    const request = {stale: false};
+    onCleanup(() => { request.stale = true; });
     results.value = null;
     failed.value = false;
     try {
-      const response = await api<SearchResultModel[]>("/api/search", { params: { term: value || "*" } });
-      if (stale) return;
+      const response = await api<SearchResultModel[]>("/api/search", {params: {term: value === null || value === "" ? "*" : value}});
+      if (request.stale) return;
       const matches = limit === undefined ? response : response.slice(0, limit);
       results.value = matches.map(item => new SearchResult(item));
     } catch (error) {
-      if (stale) return;
+      if (request.stale) return;
       failed.value = true;
       results.value = [];
-      eventBus.emit("unhandled-server-error", { error });
+      eventBus.emit("unhandled-server-error", {error});
     }
-  }, { immediate: true });
+  }, {immediate: true});
 
-  return { results, failed };
+  return {results, failed};
 }
 
 export function useResultSelection<T>(items: Ref<readonly T[] | null>, open: (item: T) => void) {
@@ -44,14 +44,14 @@ export function useResultSelection<T>(items: Ref<readonly T[] | null>, open: (it
 
   function move(delta: number) {
     const count = items.value?.length;
-    if (!count) return;
+    if (count === undefined || count === 0) return;
     index.value = (index.value + delta + count) % count;
-    nextTick(() => container.value?.querySelector(".selected")?.scrollIntoView({ block: "nearest" }));
+    nextTick(() => container.value?.querySelector(".selected")?.scrollIntoView({block: "nearest"}));
   }
 
   function openSelected() {
     if (selected.value !== undefined) open(selected.value);
   }
 
-  return { selected, select, move, openSelected };
+  return {selected, select, move, openSelected};
 }

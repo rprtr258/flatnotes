@@ -1,9 +1,9 @@
-import type {Extension, EditorState} from "@codemirror/state";
-import {Decoration, type DecorationSet} from "@codemirror/view";
+import {Extension, EditorState} from "@codemirror/state";
+import {Decoration, DecorationSet} from "@codemirror/view";
 import {syntaxTree} from "@codemirror/language";
-import {decoratorStateField, invisibleDecoration, isCursorInRange} from "../util";
+import {decoratorStateField, invisibleDecoration, isCursorInRange} from "../util.js";
 
-const MARK_CLASS: Record<string, string> = {
+const MARK_CLASS: Partial<Record<string, string>> = {
   Emphasis: "sb-em",
   StrongEmphasis: "sb-strong",
   Strikethrough: "sb-strike",
@@ -23,20 +23,20 @@ const MARK_NODE: Record<string, string> = {
 // cursor is inside the node the raw markdown is left untouched.
 export function emphasisPlugin(): Extension {
   return decoratorStateField((state: EditorState): DecorationSet => {
-    const decorations: { from: number; to: number; value: Decoration }[] = [];
+    const decorations: { from: number, to: number, value: Decoration }[] = [];
     syntaxTree(state).iterate({
       enter(node) {
         const cls = MARK_CLASS[node.name];
-        if (!cls) return;
+        if (cls === undefined) return;
         if (isCursorInRange(state, node.from, node.to)) return;
         const markName = MARK_NODE[node.name];
         const first = node.node.firstChild;
         const last = node.node.lastChild;
-        if (!first || !last || first.name !== markName || last.name !== markName) return;
+        if (first === null || last === null || first.name !== markName || last.name !== markName) return;
         if (first.to >= last.from) return; // empty content
-        decorations.push({ from: node.from, to: first.to, value: invisibleDecoration });
-        decorations.push({ from: first.to, to: last.from, value: Decoration.mark({ class: cls }) });
-        decorations.push({ from: last.from, to: node.to, value: invisibleDecoration });
+        decorations.push({from: node.from, to: first.to, value: invisibleDecoration});
+        decorations.push({from: first.to, to: last.from, value: Decoration.mark({class: cls})});
+        decorations.push({from: last.from, to: node.to, value: invisibleDecoration});
       },
     });
     return Decoration.set(

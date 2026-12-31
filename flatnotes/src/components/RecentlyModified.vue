@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import {ref, onMounted} from "vue";
-import {eventBus} from "../eventBus";
+import {eventBus} from "../eventBus.js";
 import LoadingIndicator from "./LoadingIndicator.vue";
-import {SearchResult} from "../classes";
-import api from "../api";
-import type {SearchResultModel} from "../types";
+import {SearchResult} from "../classes.js";
+import api from "../api.js";
+import {SearchResultModel} from "../types.js";
 
 const props = defineProps<{ maxNotes?: number }>();
 
@@ -26,7 +26,7 @@ function getNotes(): void {
   })
     .then((response) => {
       notes.value = response.map(item => new SearchResult(item));
-      if (!notes.value.length) {
+      if (notes.value.length === 0) {
         loadingFailedMessage.value = "Click the 'New' button at the top of the page to add your first note";
         loadingFailedIcon.value = "pencil";
         loadingFailed.value = true;
@@ -34,7 +34,7 @@ function getNotes(): void {
     })
     .catch((error) => {
       loadingFailed.value = true;
-      eventBus.emit("unhandled-server-error", { error });
+      eventBus.emit("unhandled-server-error", {error});
     });
 }
 
@@ -45,16 +45,16 @@ async function getTags(): Promise<void> {
     tags.value = await api<string[]>("/api/tags");
   } catch (error) {
     tagsFailed.value = true;
-    eventBus.emit("unhandled-server-error", { error });
+    eventBus.emit("unhandled-server-error", {error});
   }
 }
 
 function openNote(href: string, event?: Event): void {
-  eventBus.emit("navigate", { href, event });
+  eventBus.emit("navigate", {href, event});
 }
 
 function openTag(tag: string, event?: Event): void {
-  eventBus.emit("navigate", { href: "/search?term=" + encodeURIComponent("#" + tag), event });
+  eventBus.emit("navigate", {href: "/search?term=" + encodeURIComponent("#" + tag), event});
 }
 
 onMounted(() => {

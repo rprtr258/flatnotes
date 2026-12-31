@@ -18,44 +18,44 @@ import {tags} from "@lezer/highlight";
 import {markdown, markdownLanguage} from "@codemirror/lang-markdown";
 import {languages} from "@codemirror/language-data";
 import {GFM} from "@lezer/markdown";
-import {noteTitleFacet} from "./plugins/link";
-import {cleanPlugins} from "./clean";
-import api from "../api";
-import {toast} from "../composables/useToast";
+import {noteTitleFacet} from "./plugins/link.js";
+import {cleanPlugins} from "./clean.js";
+import api from "../api.js";
+import {toast} from "../composables/useToast.js";
 import "./editor.scss";
 
 const props = defineProps<{
-  initialValue?: string;
-  readOnly?: boolean;
-  noteTitle?: string;
+  initialValue?: string,
+  readOnly?: boolean,
+  noteTitle?: string,
 }>();
 
-const emit = defineEmits<{ change: []; upload: [] }>();
+const emit = defineEmits<{ change: [], upload: [] }>();
 
 // Theme-aware syntax highlighting. Colours are CSS variables, so the same
 // style keeps contrast on both light and dark themes (the built-in
 // defaultHighlightStyle is light-only and goes near-invisible on dark).
 const highlightStyle = HighlightStyle.define([
-  { tag: tags.link, color: "var(--colour-brand)", textDecoration: "underline" },
-  { tag: tags.heading, fontWeight: "bold", textDecoration: "underline" },
-  { tag: tags.strong, fontWeight: "bold" },
-  { tag: tags.emphasis, fontStyle: "italic" },
-  { tag: tags.strikethrough, textDecoration: "line-through" },
-  { tag: tags.keyword, color: "var(--colour-brand)" },
-  { tag: [tags.atom, tags.bool, tags.url, tags.contentSeparator, tags.labelName], color: "var(--colour-brand)" },
-  { tag: [tags.literal, tags.inserted, tags.number], color: "var(--colour-text)" },
-  { tag: [tags.string, tags.deleted], color: "var(--colour-brand)" },
-  { tag: [tags.regexp, tags.escape, tags.special(tags.string)], color: "var(--colour-brand)" },
-  { tag: tags.variableName, color: "var(--colour-text)" },
-  { tag: tags.local(tags.variableName), color: "var(--colour-text)" },
-  { tag: tags.definition(tags.variableName), color: "var(--colour-text)" },
-  { tag: tags.special(tags.variableName), color: "var(--colour-text)" },
-  { tag: tags.propertyName, color: "var(--colour-text)" },
-  { tag: tags.definition(tags.propertyName), color: "var(--colour-text)" },
-  { tag: [tags.typeName, tags.namespace, tags.className, tags.macroName], color: "var(--colour-text)" },
-  { tag: tags.comment, color: "var(--colour-text-muted)" },
-  { tag: tags.meta, color: "var(--colour-text)" },
-  { tag: tags.invalid, color: "#f00" },
+  {tag: tags.link, color: "var(--colour-brand)", textDecoration: "underline"},
+  {tag: tags.heading, fontWeight: "bold", textDecoration: "underline"},
+  {tag: tags.strong, fontWeight: "bold"},
+  {tag: tags.emphasis, fontStyle: "italic"},
+  {tag: tags.strikethrough, textDecoration: "line-through"},
+  {tag: tags.keyword, color: "var(--colour-brand)"},
+  {tag: [tags.atom, tags.bool, tags.url, tags.contentSeparator, tags.labelName], color: "var(--colour-brand)"},
+  {tag: [tags.literal, tags.inserted, tags.number], color: "var(--colour-text)"},
+  {tag: [tags.string, tags.deleted], color: "var(--colour-brand)"},
+  {tag: [tags.regexp, tags.escape, tags.special(tags.string)], color: "var(--colour-brand)"},
+  {tag: tags.variableName, color: "var(--colour-text)"},
+  {tag: tags.local(tags.variableName), color: "var(--colour-text)"},
+  {tag: tags.definition(tags.variableName), color: "var(--colour-text)"},
+  {tag: tags.special(tags.variableName), color: "var(--colour-text)"},
+  {tag: tags.propertyName, color: "var(--colour-text)"},
+  {tag: tags.definition(tags.propertyName), color: "var(--colour-text)"},
+  {tag: [tags.typeName, tags.namespace, tags.className, tags.macroName], color: "var(--colour-text)"},
+  {tag: tags.comment, color: "var(--colour-text-muted)"},
+  {tag: tags.meta, color: "var(--colour-text)"},
+  {tag: tags.invalid, color: "#f00"},
 ]);
 
 const hostEl = ref<HTMLElement | null>(null);
@@ -65,22 +65,22 @@ let view: EditorView | null = null;
 // relative image paths against the (possibly renamed) note's directory.
 const titleCompartment = new Compartment();
 
-const pending = new Set<{ pos: number; done: Promise<void> }>();
+const pending = new Set<{ pos: number, done: Promise<void> }>();
 
 async function upload(file: File): Promise<string> {
   try {
-    const asset = await api<{ url: string; image: boolean }>("/api/assets", {
-      params: { name: file.name }, body: file,
+    const asset = await api<{ url: string, image: boolean }>("/api/assets", {
+      params: {name: file.name}, body: file,
     });
     const label = file.name.replace(/[\r\n]/g, " ").replace(/[\\[\]`*_<>]/g, "\\$&");
     return `${asset.image ? "!" : ""}[${label}](${asset.url})`;
   } catch {
-    toast(`Could not upload ${file.name}.`, { variant: "danger" });
+    toast(`Could not upload ${file.name}.`, {variant: "danger"});
     return "";
   }
 }
 
-const dropCursorStyle = ref<{ left: string; top: string; height: string } | null>(null);
+const dropCursorStyle = ref<{ left: string, top: string, height: string } | null>(null);
 
 function handleDrag(event: DragEvent) {
   if (event.type === "dragleave") {
@@ -90,17 +90,17 @@ function handleDrag(event: DragEvent) {
     }
     return;
   }
-  if (!view || props.readOnly || !event.dataTransfer?.types.includes("Files")) return;
+  if (view === null || props.readOnly || event.dataTransfer?.types.includes("Files") !== true) return;
   event.preventDefault();
   event.stopPropagation();
   event.dataTransfer.dropEffect = "copy";
 
 
   const editor = view;
-  const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+  const pos = editor.posAtCoords({x: event.clientX, y: event.clientY}, false);
   if (event.type === "dragover") {
     const rect = editor.coordsAtPos(pos);
-    dropCursorStyle.value = rect && {
+    dropCursorStyle.value = rect === null ? null : {
       left: `${rect.left}px`,
       top: `${rect.top}px`,
       height: `${rect.bottom - rect.top}px`,
@@ -109,26 +109,26 @@ function handleDrag(event: DragEvent) {
   }
 
   dropCursorStyle.value = null;
-  const drop = { pos, done: Promise.resolve() };
+  const drop = {pos, done: Promise.resolve()};
   pending.add(drop);
   emit("upload");
   editor.focus();
   drop.done = Promise.all(Array.from(event.dataTransfer.files, upload))
     .then(links => {
       const insert = links.filter(Boolean).join("\n");
-      if (view === editor && insert) {
-        editor.dispatch({ changes: { from: drop.pos, insert }, userEvent: "input.drop" });
+      if (view === editor && insert !== "") {
+        editor.dispatch({changes: {from: drop.pos, insert}, userEvent: "input.drop"});
       }
     })
     .finally(() => { pending.delete(drop); });
 }
 
 async function finishUploads() {
-  while (pending.size) await Promise.all(Array.from(pending, drop => drop.done));
+  while (pending.size > 0) await Promise.all(Array.from(pending, drop => drop.done));
 }
 
 onMounted(() => {
-  if (!hostEl.value) return;
+  if (hostEl.value === null) return;
   view = new EditorView({
     state: EditorState.create({
       doc: props.initialValue ?? "",
@@ -170,11 +170,11 @@ onBeforeUnmount(() => {
 watch(
   () => props.initialValue,
   (incoming) => {
-    if (!view || incoming == null) return;
+    if (view === null || incoming === undefined) return;
     const current = view.state.doc.toString();
     if (incoming === current) return;
     view.dispatch({
-      changes: { from: 0, to: current.length, insert: incoming },
+      changes: {from: 0, to: current.length, insert: incoming},
     });
   },
 );
@@ -182,7 +182,7 @@ watch(
 watch(
   () => props.noteTitle,
   (title) => {
-    if (!view) return;
+    if (view === null) return;
     view.dispatch({
       effects: titleCompartment.reconfigure(noteTitleFacet.of(title ?? "")),
     });
@@ -193,7 +193,7 @@ function getContent(): string {
   return view?.state.doc.toString() ?? "";
 }
 
-defineExpose({ getContent, handleDrag, finishUploads, get uploading() { return pending.size > 0; } });
+defineExpose({getContent, handleDrag, finishUploads, get uploading() { return pending.size > 0; }});
 </script>
 
 <template>

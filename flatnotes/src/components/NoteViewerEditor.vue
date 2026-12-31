@@ -1,18 +1,18 @@
 <script setup lang="ts">
 import {ref, watch, onBeforeUnmount} from "vue";
-import * as constants from "../constants";
-import {eventBus} from "../eventBus";
+import * as constants from "../constants.js";
+import {eventBus} from "../eventBus.js";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import MarkdownEditor from "../editor/MarkdownEditor.vue";
 import Icon from "../ui/Icon.vue";
-import {removeNote, saveNote} from "../notes";
-import {Note} from "../classes";
-import api, { ApiError } from "../api";
-import {toast} from "../composables/useToast";
-import {msgBoxConfirm} from "../composables/useModal";
-import type {NoteContentResponseModel} from "../types";
+import {removeNote, saveNote} from "../notes.js";
+import {Note} from "../classes.js";
+import api, {ApiError} from "../api.js";
+import {toast} from "../composables/useToast.js";
+import {msgBoxConfirm} from "../composables/useModal.js";
+import {NoteContentResponseModel} from "../types.js";
 
-const props = defineProps<{ titleToLoad?: string | null; openFolder?: boolean }>();
+const props = defineProps<{ titleToLoad?: string | null, openFolder?: boolean }>();
 const emit = defineEmits<{ "note-deleted": [] }>();
 
 const currentNote = ref<Note | null>(null);
@@ -22,7 +22,12 @@ const editorKey = ref(0);
 const noteLoadFailed = ref(false);
 const noteLoadFailedIcon = ref<string | null>(null);
 const noteLoadFailedMessage = ref("Failed to load Note");
-const markdownEditor = ref<InstanceType<typeof MarkdownEditor> | null>(null);
+const markdownEditor = ref<{
+  getContent(): string,
+  handleDrag(event: DragEvent): void,
+  finishUploads(): Promise<void>,
+  readonly uploading: boolean,
+} | null>(null);
 
 let timer: number | undefined;
 let inFlight: Promise<boolean> | null = null;
@@ -46,34 +51,34 @@ async function loadNote(title: string, stale: () => boolean): Promise<NoteConten
 }
 
 watch(() => [props.titleToLoad, props.openFolder] as const, async ([title], _, onCleanup) => {
-  if (currentNote.value && title === currentNote.value.title) return;
-  let stale = false;
-  onCleanup(() => { stale = true; });
+  if (currentNote.value !== null && title === currentNote.value.title) return;
+  const request = {stale: false};
+  onCleanup(() => { request.stale = true; });
   currentNote.value = null;
   noteLoadFailed.value = false;
   discarded = false;
   try {
-    const data = title ? await loadNote(title, () => stale) : null;
-    if (stale) return;
-    currentNote.value = data ? new Note(data.title, data.lastModified, data.content) : new Note();
+    const data = title !== undefined && title !== null && title !== "" ? await loadNote(title, () => request.stale) : null;
+    if (request.stale) return;
+    currentNote.value = data !== null ? new Note(data.title, data.lastModified, data.content) : new Note();
     titleInput.value = currentNote.value.title;
     initialContent.value = currentNote.value.content ?? "";
     editorKey.value++;
   } catch (error) {
-    if (stale) return;
+    if (request.stale) return;
     noteLoadFailed.value = true;
     if (error instanceof ApiError && error.status === 404) {
       noteLoadFailedIcon.value = "file-earmark-x";
       noteLoadFailedMessage.value = "Note not found";
     } else {
-      eventBus.emit("unhandled-server-error", { error });
+      eventBus.emit("unhandled-server-error", {error});
     }
   }
-}, { immediate: true });
+}, {immediate: true});
 
 function dirty(): boolean {
   const note = currentNote.value;
-  return !!note && !!markdownEditor.value && (
+  return note !== null && markdownEditor.value !== null && (
     titleInput.value.trim() !== note.title ||
     markdownEditor.value.getContent() !== (note.content ?? "")
   );
@@ -83,7 +88,7 @@ function scheduleSave(): void {
   if (discarded || deleting) return;
   window.clearTimeout(timer);
   window.onbeforeunload = (event) => {
-    if (!dirty() && !inFlight && !markdownEditor.value?.uploading) return;
+    if (!dirty() && inFlight === null && markdownEditor.value?.uploading !== true) return;
     event.preventDefault();
     event.returnValue = true;
   };
@@ -92,22 +97,22 @@ function scheduleSave(): void {
 
 async function save(note: Note, title: string, content: string): Promise<boolean> {
   try {
-    const response = await saveNote(note.lastModified == null ? null : note.title, title, content);
+    const response = await saveNote(note.lastModified === null ? null : note.title, title, content);
     // Only advance the saved snapshot. The user may still be typing.
     currentNote.value = new Note(response.title, response.lastModified, response.content);
     if (titleInput.value.trim() === title) titleInput.value = response.title;
-    if (note.title !== response.title || note.lastModified == null) {
-      eventBus.emit("update-note-title", { title: response.title });
+    if (note.title !== response.title || note.lastModified === null) {
+      eventBus.emit("update-note-title", {title: response.title});
     }
-    if (!dirty()) toast("Note saved ✓", { variant: "success" });
+    if (!dirty()) toast("Note saved ✓", {variant: "success"});
     return true;
   } catch (error) {
     if (error instanceof ApiError && error.status === 409) {
-      toast("A note with this title already exists. Please choose another title.", { variant: "danger" });
+      toast("A note with this title already exists. Please choose another title.", {variant: "danger"});
     } else if (error instanceof ApiError && error.status === 400) {
-      toast("Invalid note title.", { variant: "danger" });
+      toast("Invalid note title.", {variant: "danger"});
     } else {
-      eventBus.emit("unhandled-server-error", { error });
+      eventBus.emit("unhandled-server-error", {error});
     }
     return false;
   }
@@ -117,17 +122,18 @@ async function save(note: Note, title: string, content: string): Promise<boolean
 // to their debounce timer. All callers share the same in-flight request.
 async function flush(leaving = true): Promise<boolean> {
   if (deleting) return false;
-  if (leaving && markdownEditor.value?.uploading) await markdownEditor.value.finishUploads();
+  if (leaving && markdownEditor.value?.uploading === true) await markdownEditor.value.finishUploads();
   if (discarded) return true;
   window.clearTimeout(timer);
-  while (inFlight || dirty()) {
-    if (!inFlight) {
+  while (inFlight !== null || dirty()) {
+    if (inFlight === null) {
       const title = titleInput.value.trim();
-      if (!title) {
-        if (leaving) toast("Give the note a title to save it.", { variant: "danger" });
+      if (title === "") {
+        if (leaving) toast("Give the note a title to save it.", {variant: "danger"});
         return false;
       }
-      inFlight = save(currentNote.value!, title, markdownEditor.value!.getContent())
+      if (currentNote.value === null || markdownEditor.value === null) return false;
+      inFlight = save(currentNote.value, title, markdownEditor.value.getContent())
         .finally(() => { inFlight = null; });
     }
     if (!await inFlight) return false;
@@ -136,22 +142,23 @@ async function flush(leaving = true): Promise<boolean> {
       return true;
     }
   }
-  if (!markdownEditor.value?.uploading) window.onbeforeunload = null;
+  if (markdownEditor.value?.uploading !== true) window.onbeforeunload = null;
   return true;
 }
-defineExpose({ flush, get deleting() { return deleting; } });
+defineExpose({flush, get deleting() { return deleting; }});
 
 function closeNote(): void {
   discarded = true;
   window.clearTimeout(timer);
   window.onbeforeunload = null;
-  eventBus.emit("navigate", { href: constants.basePaths.home });
+  eventBus.emit("navigate", {href: constants.basePaths.home});
 }
 
 async function deleteNote(): Promise<void> {
   window.clearTimeout(timer);
-  if (inFlight) await inFlight;
-  const note = currentNote.value!;
+  if (inFlight !== null) await inFlight;
+  const note = currentNote.value;
+  if (note === null) return;
   if (!await msgBoxConfirm(`Delete the note '${note.title}'?`, {
     title: "Confirm Deletion", okVariant: "danger",
   })) {
@@ -166,7 +173,7 @@ async function deleteNote(): Promise<void> {
     closeNote();
   } catch (error) {
     deleting = false;
-    eventBus.emit("unhandled-server-error", { error });
+    eventBus.emit("unhandled-server-error", {error});
   }
 }
 

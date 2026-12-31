@@ -1,27 +1,27 @@
 <script setup lang="ts">
-import {ref, computed, onMounted, onUnmounted, watch, nextTick, type ComponentPublicInstance} from "vue";
-import {eventBus} from "../eventBus";
+import {ref, computed, onMounted, onUnmounted, watch, nextTick, ComponentPublicInstance} from "vue";
+import {eventBus} from "../eventBus.js";
 import Icon from "../ui/Icon.vue";
 import LoadingIndicator from "./LoadingIndicator.vue";
-import api from "../api";
-import type {SearchResultModel} from "../types";
+import api from "../api.js";
+import {SearchResultModel} from "../types.js";
 
 const props = defineProps<{ activeTitle: string | null }>();
 
 type TreeNode = {
-  name: string;
-  path: string; // full note title (or directory prefix)
-  isDir: boolean;
-  children: TreeNode[];
+  name: string,
+  path: string, // full note title (or directory prefix)
+  isDir: boolean,
+  children: TreeNode[],
 };
 
 type FlatRow = {
-  name: string;
-  path: string;
-  isDir: boolean;
-  title: string;
-  depth: number;
-  expanded: boolean;
+  name: string,
+  path: string,
+  isDir: boolean,
+  title: string,
+  depth: number,
+  expanded: boolean,
 };
 
 const notes = ref<SearchResultModel[] | null>(null);
@@ -34,19 +34,19 @@ function noteHref(title: string): string {
 }
 
 function buildTree(titles: string[]): TreeNode[] {
-  const root: TreeNode = { name: "", path: "", isDir: true, children: [] };
+  const root: TreeNode = {name: "", path: "", isDir: true, children: []};
   for (const title of titles) {
     const parts = title.split("/");
     let node = root;
     let prefix = "";
     for (let i = 0; i < parts.length; i++) {
       const part = parts[i];
-      prefix = prefix ? prefix + "/" + part : part;
+      prefix = prefix !== "" ? prefix + "/" + part : part;
       const isLeaf = i === parts.length - 1;
       if (isLeaf && i > 0 && part === "index") break;
       let child = node.children.find((c) => c.name === part && c.isDir === !isLeaf);
-      if (!child) {
-        child = { name: part, path: prefix, isDir: !isLeaf, children: [] };
+      if (child === undefined) {
+        child = {name: part, path: prefix, isDir: !isLeaf, children: []};
         node.children.push(child);
       }
       node = child;
@@ -57,7 +57,7 @@ function buildTree(titles: string[]): TreeNode[] {
       if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
       return a.name.localeCompare(b.name);
     });
-    nodes.forEach((n) => sortNodes(n.children));
+    for (const node of nodes) sortNodes(node.children);
   };
   sortNodes(root.children);
   return root.children;
@@ -66,7 +66,7 @@ function buildTree(titles: string[]): TreeNode[] {
 // Flatten the tree into visible rows. A node is visible only when every
 // ancestor directory is expanded.
 const rows = computed<FlatRow[]>(() => {
-  if (!notes.value) return [];
+  if (notes.value === null) return [];
   const tree = buildTree(notes.value.map((n) => n.title));
   const out: FlatRow[] = [];
   const walk = (nodes: TreeNode[], depth: number, ancestorsExpanded: boolean): void => {
@@ -82,7 +82,7 @@ const rows = computed<FlatRow[]>(() => {
         expanded: isOpen,
       });
       if (node.isDir) {
-        walk(node.children, depth + 1, ancestorsExpanded && isOpen);
+        walk(node.children, depth + 1, isOpen);
       }
     }
   };
@@ -102,29 +102,29 @@ function expandAncestors(title: string): void {
   const parts = title.split("/");
   let prefix = "";
   for (let i = 0; i < parts.length - 1; i++) {
-    prefix = prefix ? prefix + "/" + parts[i] : parts[i];
+    prefix = prefix !== "" ? prefix + "/" + parts[i] : parts[i];
     expanded.value.add(prefix);
   }
 }
 
 function setActiveRow(el: Element | ComponentPublicInstance | null): void {
-  activeRowEl.value = (el as HTMLElement) ?? null;
+  activeRowEl.value = el as HTMLElement | null;
 }
 
 watch(
   () => [props.activeTitle, notes.value] as const,
   ([title]) => {
-    if (!title || !notes.value) return;
+    if (title === null || title === "" || notes.value === null) return;
     expandAncestors(title);
-    void nextTick(() => activeRowEl.value?.scrollIntoView({ block: "nearest" }));
+    void nextTick(() => activeRowEl.value?.scrollIntoView({block: "nearest"}));
   },
-  { immediate: true }
+  {immediate: true},
 );
 
 function navigate(row: FlatRow, event: Event): void {
   if (row.isDir) expanded.value.add(row.path);
   const href = noteHref(row.title) + (row.isDir ? "?folder" : "");
-  eventBus.emit("navigate", { href, event });
+  eventBus.emit("navigate", {href, event});
 }
 
 let latestRequest = 0;
@@ -133,7 +133,7 @@ function getNotes(): void {
   const request = ++latestRequest;
   loadingFailed.value = false;
   api<SearchResultModel[]>("/api/search", {
-    params: { term: "*", sort: "title", order: "asc" },
+    params: {term: "*", sort: "title", order: "asc"},
   })
     .then((response) => {
       if (request === latestRequest) notes.value = response;
@@ -141,7 +141,7 @@ function getNotes(): void {
     .catch((error) => {
       if (request !== latestRequest) return;
       loadingFailed.value = true;
-      eventBus.emit("unhandled-server-error", { error });
+      eventBus.emit("unhandled-server-error", {error});
     });
 }
 

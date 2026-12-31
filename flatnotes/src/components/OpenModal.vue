@@ -3,14 +3,14 @@ import {ref} from "vue";
 import Modal from "../ui/Modal.vue";
 import Icon from "../ui/Icon.vue";
 import SearchInput from "./SearchInput.vue";
-import {useNoteSearch, useResultSelection} from "../composables/useNoteSearch";
-import type {SearchResult} from "../classes";
-import {eventBus} from "../eventBus";
+import {useNoteSearch, useResultSelection} from "../composables/useNoteSearch.js";
+import {SearchResult} from "../classes.js";
+import {eventBus} from "../eventBus.js";
 
 const props = defineProps<{ modelValue: boolean }>();
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
+  "update:modelValue": [value: boolean],
 }>();
 
 const term = ref("");
@@ -18,7 +18,7 @@ const {results, failed} = useNoteSearch(() => term.value, 50);
 const {selected, select, move, openSelected} = useResultSelection(results, openNote);
 
 function openNote(note: SearchResult) {
-  eventBus.emit("navigate", { href: note.href });
+  eventBus.emit("navigate", {href: note.href});
   emit("update:modelValue", false);
 }
 </script>

@@ -1,10 +1,10 @@
-import type {Extension} from "@codemirror/state";
-import {lineWrapperPlugin} from "./lineWrapper";
-import {linkPlugin} from "./plugins/link";
-import {emphasisPlugin} from "./plugins/emphasis";
-import {taskPlugin} from "./plugins/task";
-import {tablePlugin} from "./plugins/table";
-import {frontmatterPlugin} from "./plugins/frontmatter";
+import {Extension} from "@codemirror/state";
+import {lineWrapperPlugin} from "./lineWrapper.js";
+import {linkPlugin} from "./plugins/link.js";
+import {emphasisPlugin} from "./plugins/emphasis.js";
+import {taskPlugin} from "./plugins/task.js";
+import {tablePlugin} from "./plugins/table.js";
+import {frontmatterPlugin} from "./plugins/frontmatter.js";
 
 // All live-preview ("clean") editor plugins, in application order.
 export function cleanPlugins(): Extension[] {

@@ -1,12 +1,12 @@
-import type {Extension, EditorState} from "@codemirror/state";
+import {Extension, EditorState} from "@codemirror/state";
 import {
   Decoration,
-  type DecorationSet,
+  DecorationSet,
   EditorView,
   WidgetType,
 } from "@codemirror/view";
 import {syntaxTree} from "@codemirror/language";
-import {decoratorStateField, isCursorInRange} from "../util";
+import {decoratorStateField, isCursorInRange} from "../util.js";
 
 // Replaces a GFM task marker (`[ ]` / `[x]`) with a clickable checkbox widget.
 // The marker is the `TaskMarker` lezer node (3 chars at the start of a Task).
@@ -43,7 +43,7 @@ class TaskCheckboxWidget extends WidgetType {
 
 export function taskPlugin(): Extension {
   return decoratorStateField((state: EditorState): DecorationSet => {
-    const decorations: { from: number; to: number; value: Decoration }[] = [];
+    const decorations: { from: number, to: number, value: Decoration }[] = [];
     syntaxTree(state).iterate({
       enter(node) {
         if (node.name !== "TaskMarker") return;

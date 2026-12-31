@@ -1,7 +1,7 @@
-import type {Extension, EditorState} from "@codemirror/state";
-import {Decoration, type DecorationSet, WidgetType} from "@codemirror/view";
+import {Extension, EditorState} from "@codemirror/state";
+import {Decoration, DecorationSet, WidgetType} from "@codemirror/view";
 import {syntaxTree} from "@codemirror/language";
-import {decoratorStateField, isCursorInRange} from "../util";
+import {decoratorStateField, isCursorInRange} from "../util.js";
 
 // Renders a whole GFM `Table` block as an HTML table widget when the cursor
 // is outside the block. Line 1 is the header, line 2 the delimiter (skipped),
@@ -59,7 +59,7 @@ class TableWidget extends WidgetType {
 
 export function tablePlugin(): Extension {
   return decoratorStateField((state: EditorState): DecorationSet => {
-    const decorations: { from: number; to: number; value: Decoration }[] = [];
+    const decorations: { from: number, to: number, value: Decoration }[] = [];
     syntaxTree(state).iterate({
       enter(node) {
         if (node.name !== "Table") return;

@@ -3,14 +3,14 @@ import {watch, nextTick, ref} from "vue";
 
 const props = withDefaults(
   defineProps<{
-    modelValue: boolean;
-    title?: string;
-    centered?: boolean;
-    hideHeader?: boolean;
-    hideFooter?: boolean;
-    okTitle?: string;
-    cancelTitle?: string;
-    okVariant?: "primary" | "danger" | "warning";
+    modelValue: boolean,
+    title?: string,
+    centered?: boolean,
+    hideHeader?: boolean,
+    hideFooter?: boolean,
+    okTitle?: string,
+    cancelTitle?: string,
+    okVariant?: "primary" | "danger" | "warning",
   }>(),
   {
     title: "",
@@ -24,9 +24,9 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-  "update:modelValue": [value: boolean];
-  ok: [];
-  cancel: [];
+  "update:modelValue": [value: boolean],
+  ok: [],
+  cancel: [],
 }>();
 
 const dialogEl = ref<HTMLElement | null>(null);
@@ -39,12 +39,12 @@ watch(
     onCleanup(() => document.body.classList.remove("modal-open"));
     nextTick(() => {
       const focusable = dialogEl.value?.querySelector<HTMLElement>(
-        'input, button, textarea, select, [tabindex]:not([tabindex="-1"])',
+        "input, button, textarea, select, [tabindex]:not([tabindex=\"-1\"])",
       );
       (focusable ?? dialogEl.value)?.focus();
     });
   },
-  { immediate: true },
+  {immediate: true},
 );
 
 function close(): void {

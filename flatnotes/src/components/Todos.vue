@@ -1,12 +1,12 @@
 <script setup lang="ts">
 import {ref, computed, onMounted} from "vue";
-import * as constants from "../constants";
-import {eventBus} from "../eventBus";
+import * as constants from "../constants.js";
+import {eventBus} from "../eventBus.js";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import Icon from "../ui/Icon.vue";
-import {vTooltip} from "../ui/tooltip";
-import api from "../api";
-import type {NoteTodos} from "../types";
+import {vTooltip} from "../ui/tooltip.js";
+import api from "../api.js";
+import {NoteTodos} from "../types.js";
 
 const loading = ref(true);
 const failed = ref(false);
@@ -40,7 +40,7 @@ function load(): void {
     })
     .catch((error) => {
       failed.value = true;
-      eventBus.emit("unhandled-server-error", { error });
+      eventBus.emit("unhandled-server-error", {error});
     })
     .finally(() => {
       loading.value = false;
@@ -52,7 +52,7 @@ function noteHref(title: string): string {
 }
 
 function openNote(href: string, event?: Event): void {
-  eventBus.emit("navigate", { href, event });
+  eventBus.emit("navigate", {href, event});
 }
 
 function lastModifiedString(ts: number): string {
