@@ -1,7 +1,9 @@
 {
-  "name": "flatnotes",
-  "version": "3.3.0",
-  "description": "A database-less note taking web app that utilises a flat folder of markdown files for storage.",
+  "name": "wildpaper",
+  "description": "A self-hosted, programmable Markdown notebook with file-based storage.",
+  "version": "0.1.0",
+  "author": "rprtr258",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "scripts": {
@@ -10,11 +12,9 @@
     "preview": "vite preview",
     "knip": "knip",
     "typecheck": "vue-tsc --noEmit",
-    "lint": "bun --bun eslint 'flatnotes/**/*.{ts,vue}' 'scripts/**/*.ts' '*.{ts,mjs,md}'",
+    "lint": "bun --bun eslint 'frontend/**/*.{ts,vue}' 'scripts/**/*.ts' '*.{ts,mjs,md}'",
     "lint:fix": "bun run lint --fix"
   },
-  "author": "Adam Dullage",
-  "license": "MIT",
   "dependencies": {
     "bootstrap": "5.3.9",
     "bootstrap-icons": "1.13.2",

@@ -116,7 +116,7 @@ export default defineConfig([
   },
   {
     // Vue templates and CodeMirror call these methods outside the TS import graph.
-    files: ["**/*.d.ts", "flatnotes/src/classes.ts", "flatnotes/src/editor/plugins/*.ts"],
+    files: ["**/*.d.ts", "frontend/src/classes.ts", "frontend/src/editor/plugins/*.ts"],
     rules: {"@rprtr258/no-unused-class-members": "off"},
   },
   {

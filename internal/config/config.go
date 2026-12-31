@@ -7,7 +7,7 @@ type Config struct {
 }
 
 func New() Config {
-	path := os.Getenv("FLATNOTES_PATH")
+	path := os.Getenv("WILDPAPER_PATH")
 	if path == "" {
 		path = "/data"
 	}

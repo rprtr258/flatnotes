@@ -1,6 +1,6 @@
 {
-  "name": "flatnotes",
-  "short_name": "flatnotes",
+  "name": "WildPaper",
+  "short_name": "WildPaper",
   "start_url": "/",
   "icons": [
     {
@@ -14,7 +14,7 @@
       "type": "image/png"
     }
   ],
-  "theme_color": "#F8A66B",
+  "theme_color": "#171922",
   "background_color": "#ffffff",
   "display": "standalone"
 }

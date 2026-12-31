@@ -2,15 +2,15 @@ import {defineConfig} from "vite";
 import vue from "@vitejs/plugin-vue";
 import {fileURLToPath, URL} from "node:url";
 
-// Backend serves flatnotes/dist/index.html (SPA) and flatnotes/dist/ statically,
-// so Vite root is flatnotes/ and output goes to flatnotes/dist.
+// Backend serves frontend/dist/index.html (SPA) and frontend/dist/ statically,
+// so Vite root is frontend/ and output goes to frontend/dist.
 export default defineConfig({
-  root: "flatnotes",
+  root: "frontend",
   base: "/",
   plugins: [vue()],
   resolve: {
     alias: {
-      "@": fileURLToPath(new URL("./flatnotes/src", import.meta.url)),
+      "@": fileURLToPath(new URL("./frontend/src", import.meta.url)),
     },
   },
   build: {

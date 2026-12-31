@@ -7,13 +7,13 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/rprtr258/flatnotes/internal/catalog"
-	"github.com/rprtr258/flatnotes/internal/query"
+	"github.com/rprtr258/wildpaper/internal/catalog"
+	"github.com/rprtr258/wildpaper/internal/query"
 )
 
 var (
 	ErrStaleTask        = errors.New("note changed, refresh the query")
-	ErrExternalDisabled = errors.New("external checks require FLATNOTES_ALLOW_EXTERNAL_CHECKS=1 and doctor.externalLinks")
+	ErrExternalDisabled = errors.New("external checks require WILDPAPER_ALLOW_EXTERNAL_CHECKS=1 and doctor.externalLinks")
 )
 
 // Use the very same snapshot for all blocks in a dashboard. External checks
@@ -21,7 +21,7 @@ var (
 func (app *App) Snapshot(ctx context.Context, external bool) (*catalog.Snapshot, error) {
 	app.mu.Lock()
 	state := app.configuration()
-	if external && (!state.Settings.Doctor.ExternalLinks || os.Getenv("FLATNOTES_ALLOW_EXTERNAL_CHECKS") != "1") {
+	if external && (!state.Settings.Doctor.ExternalLinks || os.Getenv("WILDPAPER_ALLOW_EXTERNAL_CHECKS") != "1") {
 		app.mu.Unlock()
 		return nil, ErrExternalDisabled
 	}

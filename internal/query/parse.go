@@ -1,4 +1,4 @@
-// Package query parses and evaluates read-only Flatnotes queries.
+// Package query parses and evaluates read-only WildPaper queries.
 package query
 
 import (

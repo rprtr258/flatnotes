@@ -7,7 +7,7 @@ ENV PATH="/root/.bun/bin:${PATH}"
 COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile
 COPY tsconfig.json vite.config.ts ./
-COPY flatnotes ./flatnotes
+COPY frontend ./frontend
 RUN bun run typecheck
 RUN bun run build
 COPY go.mod go.sum ./
@@ -16,12 +16,12 @@ COPY ./ ./
 RUN go build -o /app ./cmd/main.go
 
 FROM debian:12.2
-ENV FLATNOTES_PATH=/data
-RUN mkdir -p ${FLATNOTES_PATH}
+ENV WILDPAPER_PATH=/data
+RUN mkdir -p ${WILDPAPER_PATH}
 RUN apt update && \
   rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY --from=build /build/flatnotes/dist ./flatnotes/dist
+COPY --from=build /build/frontend/dist ./frontend/dist
 COPY --from=build /app ./app
 VOLUME /data
 EXPOSE 8080/tcp

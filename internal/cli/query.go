@@ -9,13 +9,13 @@ import (
 	"io"
 	"text/tabwriter"
 
-	"github.com/rprtr258/flatnotes/internal"
-	"github.com/rprtr258/flatnotes/internal/config"
-	"github.com/rprtr258/flatnotes/internal/query"
+	"github.com/rprtr258/wildpaper/internal"
+	"github.com/rprtr258/wildpaper/internal/config"
+	"github.com/rprtr258/wildpaper/internal/query"
 )
 
 func Query(ctx context.Context, args []string, out, stderr io.Writer) error {
-	usage := errors.New("usage: flatnotes query 'from notes' [--dir PATH] [--note TITLE] [--format text|json]")
+	usage := errors.New("usage: wildpaper query 'from notes' [--dir PATH] [--note TITLE] [--format text|json]")
 	if len(args) == 0 {
 		return usage
 	}
