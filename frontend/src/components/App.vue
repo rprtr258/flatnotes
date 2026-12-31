@@ -57,9 +57,6 @@ const page = computed(() => {
   if (currentView.value === views.todos) return "Todos";
   return currentView.value === views.note && noteTitle.value === null ? "New note" : "";
 });
-const azHref = constants.basePaths.search + "?" + new URLSearchParams({
-  term: "*", sortBy: String(constants.searchSortOptions.title), showHighlights: "false",
-}).toString();
 
 function toggleExplorer() {
   if (mobile.value) {
@@ -368,7 +365,6 @@ onUnmounted(() => {
         :style="{width: explorerWidth + 'px'}" aria-label="Explorer">
         <nav class="shortcuts">
           <a class="bttn" href="/" @click.prevent="navigate('/', $event)"><Icon name="house" /> Home</a>
-          <a class="bttn" :href="azHref" title="All notes" @click.prevent="navigate(azHref, $event)"><Icon name="sort-alpha-down" /> A–Z</a>
           <a class="bttn" href="/todos" @click.prevent="navigate('/todos', $event)"><Icon name="check2-square" /> Todos</a>
           <a class="bttn" href="/search" @click.prevent="navigate('/search', $event)"><Icon name="search" /> Search</a>
           <button class="bttn" @click="openFiles"><SearchIcon file /> Open file <kbd>Ctrl K</kbd></button>
