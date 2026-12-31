@@ -14,6 +14,14 @@ frontend:
 	bun run typecheck
 	bun run build
 
+.PHONY: ci
+ci: typecheck lint test
+	bun test
+
+.PHONY: typecheck
+typecheck:
+	bun run typecheck
+
 .PHONY: lint
 lint:
 	bun run lint
