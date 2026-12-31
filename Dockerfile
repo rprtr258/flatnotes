@@ -13,11 +13,10 @@ RUN bun run build
 COPY go.mod go.sum ./
 RUN go mod download
 COPY ./ ./
-RUN go build -o /app ./cmd/main.go
+RUN go build -o /app ./cmd/wp/main.go
 
 FROM debian:12.2
-ENV WILDPAPER_PATH=/data
-RUN mkdir -p ${WILDPAPER_PATH}
+RUN mkdir -p /data
 RUN apt update && \
   rm -rf /var/lib/apt/lists/*
 WORKDIR /app

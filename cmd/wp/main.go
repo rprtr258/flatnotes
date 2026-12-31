@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"errors"
+	"flag"
 	"os"
 	"os/signal"
 	"syscall"
@@ -23,7 +25,15 @@ func run(ctx context.Context) error {
 			return cli.Check(ctx, os.Args[2:], os.Stdout, os.Stderr)
 		}
 	}
-	return infra.Run(ctx, config.New())
+	flags := flag.NewFlagSet("wp", flag.ContinueOnError)
+	dir := config.DirFlag(flags)
+	if err := flags.Parse(os.Args[1:]); err != nil {
+		return err
+	}
+	if flags.NArg() != 0 {
+		return errors.New("usage: wp [--dir PATH]")
+	}
+	return infra.Run(ctx, config.Config{DataPath: *dir})
 }
 
 func main() {
@@ -32,7 +42,7 @@ func main() {
 
 	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr})
 
-	if err := run(ctx); err != nil {
+	if err := run(ctx); err != nil && !errors.Is(err, flag.ErrHelp) {
 		log.Fatal().Err(err).Msg("app stopped")
 	}
 }

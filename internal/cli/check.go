@@ -13,19 +13,15 @@ import (
 func Check(ctx context.Context, args []string, out, stderr io.Writer) error {
 	flags := flag.NewFlagSet("check", flag.ContinueOnError)
 	flags.SetOutput(stderr)
+	dir := config.DirFlag(flags)
 	external := flags.Bool("external", false, "check public HTTP(S) links")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	dir := config.New().DataPath
-	switch flags.NArg() {
-	case 0:
-	case 1:
-		dir = flags.Arg(0)
-	default:
-		return errors.New("usage: check [--external] [dir]")
+	if flags.NArg() != 0 {
+		return errors.New("usage: check [--dir PATH] [--external]")
 	}
-	app, err := internal.New(dir)
+	app, err := internal.New(*dir)
 	if err != nil {
 		return err
 	}

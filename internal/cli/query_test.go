@@ -33,12 +33,13 @@ func TestCheck(t *testing.T) {
 	path := filepath.Join(dir, "Work.md")
 	require.NoError(t, os.WriteFile(path, []byte("[missing](lost.md)"), 0o600))
 	var out, stderr bytes.Buffer
-	require.NoError(t, Check(t.Context(), []string{dir}, &out, &stderr))
+	require.Error(t, Check(t.Context(), []string{dir}, &out, &stderr))
+	require.NoError(t, Check(t.Context(), []string{"--dir", dir}, &out, &stderr))
 	require.Contains(t, out.String(), "broken-note")
-	require.Error(t, Check(t.Context(), []string{"--external", dir}, &out, &stderr))
+	require.Error(t, Check(t.Context(), []string{"--external", "--dir", dir}, &out, &stderr))
 	require.NoError(t, os.WriteFile(path, []byte("~~~query\nfrom invalid\n~~~"), 0o600))
 	out.Reset()
-	require.NoError(t, Check(t.Context(), []string{dir}, &out, &stderr))
+	require.NoError(t, Check(t.Context(), []string{"--dir", dir}, &out, &stderr))
 	require.NotContains(t, out.String(), "broken-note")
 	require.Contains(t, out.String(), "invalid-query")
 }

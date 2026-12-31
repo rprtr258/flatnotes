@@ -1,10 +1,8 @@
-export WILDPAPER_PATH=data
-
 .PHONY: run
 run:
 	make frontend
 	mkdir -p data
-	go run ./cmd/main.go
+	go run ./cmd/wp/main.go --dir data
 
 .PHONY: watch
 watch:
