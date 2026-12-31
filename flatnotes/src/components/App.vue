@@ -31,6 +31,7 @@ const views = {
 
 const currentView = ref<number>(views.home);
 const noteTitle = ref<string | null>(null);
+const openFolder = ref(false);
 const searchTerm = ref<string | null>(null);
 const darkTheme = ref(false);
 const searchModalOpen = ref(false);
@@ -60,6 +61,7 @@ function route(): void {
   const path = window.location.pathname.split("/");
   const basePath = `/${path[1]}`;
   searchModalOpen.value = false;
+  openFolder.value = false;
 
   if (basePath === constants.basePaths.home) {
     updateDocumentTitle();
@@ -77,6 +79,11 @@ function route(): void {
     currentView.value = views.note;
   } else if (basePath === constants.basePaths.note) {
     noteTitle.value = decodeURIComponent(path.slice(2).join("/"));
+    if (location.search === "?folder" && noteTitle.value.endsWith("/index")) {
+      openFolder.value = true;
+      history.replaceState(null, "", location.pathname);
+      activeURL = location.href;
+    }
     updateDocumentTitle(noteTitle.value);
     currentView.value = views.note;
   }
@@ -238,6 +245,7 @@ onUnmounted(() => {
           v-if="currentView === views.note"
           class="flex-grow-1"
           :title-to-load="noteTitle"
+          :open-folder="openFolder"
           @note-deleted="noteDeletedToast"
         ></NoteViewerEditor>
       </div>

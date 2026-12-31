@@ -19,6 +19,7 @@ type FlatRow = {
   name: string;
   path: string;
   isDir: boolean;
+  title: string;
   depth: number;
   expanded: boolean;
 };
@@ -42,6 +43,7 @@ function buildTree(titles: string[]): TreeNode[] {
       const part = parts[i];
       prefix = prefix ? prefix + "/" + part : part;
       const isLeaf = i === parts.length - 1;
+      if (isLeaf && i > 0 && part === "index") break;
       let child = node.children.find((c) => c.name === part && c.isDir === !isLeaf);
       if (!child) {
         child = { name: part, path: prefix, isDir: !isLeaf, children: [] };
@@ -74,6 +76,7 @@ const rows = computed<FlatRow[]>(() => {
       out.push({
         name: node.name,
         path: node.path,
+        title: node.isDir ? node.path + "/index" : node.path,
         isDir: node.isDir,
         depth,
         expanded: isOpen,
@@ -118,7 +121,9 @@ watch(
   { immediate: true }
 );
 
-function navigate(href: string, event?: Event): void {
+function navigate(row: FlatRow, event: Event): void {
+  if (row.isDir) expanded.value.add(row.path);
+  const href = noteHref(row.title) + (row.isDir ? "?folder" : "");
   eventBus.emit("navigate", { href, event });
 }
 
@@ -153,15 +158,23 @@ onMounted(getNotes);
         <component
           :is="row.isDir ? 'div' : 'a'"
           v-for="row in rows"
-          :key="row.path"
+          :key="row.title"
           class="tree-row"
-          :class="[row.isDir ? 'dir' : 'file', { active: !row.isDir && props.activeTitle === row.path }]"
+          :class="[row.isDir ? 'dir' : 'file', { active: props.activeTitle === row.title }]"
           :style="{ paddingLeft: 8 + row.depth * 14 + 'px' }"
           :href="row.isDir ? undefined : noteHref(row.path)"
-          :ref="!row.isDir && props.activeTitle === row.path ? setActiveRow : undefined"
-          @click.prevent="row.isDir ? toggle(row.path) : navigate(noteHref(row.path), $event)"
+          :ref="props.activeTitle === row.title ? setActiveRow : undefined"
+          @click.prevent="navigate(row, $event)"
         >
-          <Icon v-if="row.isDir" :name="row.expanded ? 'caret-down-fill' : 'caret-right-fill'" />
+          <button
+            v-if="row.isDir"
+            class="caret"
+            :aria-label="row.name"
+            :aria-expanded="row.expanded"
+            @click.stop="toggle(row.path)"
+          >
+            <Icon :name="row.expanded ? 'caret-down-fill' : 'caret-right-fill'" />
+          </button>
           <Icon :name="row.isDir ? 'folder' : 'file-text'" />
           <span class="label">{{ row.name }}</span>
         </component>
@@ -197,6 +210,15 @@ onMounted(getNotes);
   font-size: 0.9rem;
   color: var(--colour-text);
   text-decoration: none;
+
+  .caret {
+    display: flex;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+  }
 
   .label {
     overflow: hidden;

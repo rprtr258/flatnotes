@@ -11,7 +11,7 @@ import {toast} from "../composables/useToast";
 import {msgBoxConfirm} from "../composables/useModal";
 import type {NoteContentResponseModel} from "../types";
 
-const props = defineProps<{ titleToLoad?: string | null }>();
+const props = defineProps<{ titleToLoad?: string | null; openFolder?: boolean }>();
 const emit = defineEmits<{ "note-deleted": [] }>();
 
 const currentNote = ref<Note | null>(null);
@@ -28,7 +28,23 @@ let inFlight: Promise<boolean> | null = null;
 let discarded = false;
 let deleting = false;
 
-watch(() => props.titleToLoad, async (title, _, onCleanup) => {
+async function loadNote(title: string, stale: () => boolean): Promise<NoteContentResponseModel> {
+  const path = `/api/notes/${encodeURIComponent(title)}`;
+  try {
+    return await api<NoteContentResponseModel>(path);
+  } catch (error) {
+    if (stale() || !props.openFolder || !(error instanceof ApiError && error.status === 404)) throw error;
+  }
+  try {
+    return await api<NoteContentResponseModel>("/api/notes", { body: { title, content: "" } });
+  } catch (error) {
+    // Another tab may have created the index since the initial lookup.
+    if (!(error instanceof ApiError && error.status === 409)) throw error;
+    return api<NoteContentResponseModel>(path);
+  }
+}
+
+watch(() => [props.titleToLoad, props.openFolder] as const, async ([title], _, onCleanup) => {
   if (currentNote.value && title === currentNote.value.title) return;
   let stale = false;
   onCleanup(() => { stale = true; });
@@ -36,7 +52,7 @@ watch(() => props.titleToLoad, async (title, _, onCleanup) => {
   noteLoadFailed.value = false;
   discarded = false;
   try {
-    const data = title ? await api<NoteContentResponseModel>(`/api/notes/${encodeURIComponent(title)}`) : null;
+    const data = title ? await loadNote(title, () => stale) : null;
     if (stale) return;
     currentNote.value = data ? new Note(data.title, data.lastModified, data.content) : new Note();
     titleInput.value = currentNote.value.title;
