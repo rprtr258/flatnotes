@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {ref, watch, onMounted, onUnmounted, nextTick} from "vue";
+import {computed, ref, watch, onMounted, onUnmounted, nextTick} from "vue";
 import Mousetrap from "mousetrap";
 
 import NavBar from "./NavBar.vue";
@@ -36,6 +36,56 @@ const searchTerm = ref<string | null>(null);
 const darkTheme = ref(false);
 const searchModalOpen = ref(false);
 const openModalOpen = ref(false);
+
+const explorerVisible = ref(localStorage.getItem("explorerVisible") !== "false");
+watch(explorerVisible, visible => localStorage.setItem("explorerVisible", String(visible)));
+
+const minWidth = 160;
+const maxWidth = ref(Math.floor(window.innerWidth / 2));
+const preferredWidth = ref(Number(localStorage.getItem("explorerWidth")) || 240);
+const dragWidth = ref<number | null>(null);
+const explorerWidth = computed(() => clampWidth(dragWidth.value ?? preferredWidth.value));
+let drag: {id: number; x: number; width: number} | null = null;
+
+function updateMaxWidth() {
+  maxWidth.value = Math.floor(window.innerWidth / 2);
+}
+
+function clampWidth(width: number) {
+  return Math.max(minWidth, Math.min(width, maxWidth.value));
+}
+
+function startResize(event: PointerEvent) {
+  if (event.button !== 0 || drag) return;
+  (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+  drag = {id: event.pointerId, x: event.clientX, width: explorerWidth.value};
+}
+
+function resize(event: PointerEvent) {
+  if (drag?.id !== event.pointerId) return;
+  const width = drag.width + event.clientX - drag.x;
+  dragWidth.value = width < minWidth / 2 ? 0 : clampWidth(width);
+}
+
+function finishResize() {
+  if (dragWidth.value === 0) {
+    explorerVisible.value = false;
+  } else if (dragWidth.value !== null) {
+    preferredWidth.value = dragWidth.value;
+    saveWidth();
+  }
+  dragWidth.value = null;
+  drag = null;
+}
+
+function saveWidth() {
+  localStorage.setItem("explorerWidth", String(preferredWidth.value));
+}
+
+function adjustWidth(delta: number) {
+  preferredWidth.value = clampWidth(explorerWidth.value + delta);
+  saveWidth();
+}
 
 watch(darkTheme, (value) => {
   if (value) {
@@ -172,10 +222,12 @@ function onPopState(): void {
 }
 
 onMounted(() => {
+  window.addEventListener("resize", updateMaxWidth);
   window.addEventListener("popstate", onPopState);
 });
 
 onUnmounted(() => {
+  window.removeEventListener("resize", updateMaxWidth);
   window.removeEventListener("popstate", onPopState);
   eventBus.off("navigate");
   eventBus.off("unhandled-server-error");
@@ -199,6 +251,8 @@ onUnmounted(() => {
     <NavBar
       class="w-100 mb-5"
       :show-logo="currentView !== views.home"
+      :explorer-visible="explorerVisible"
+      @toggle-explorer="explorerVisible = !explorerVisible"
       :dark-theme="darkTheme"
       @toggle-theme="toggleTheme()"
       @search="openSearch()"
@@ -206,10 +260,31 @@ onUnmounted(() => {
 
     <!-- Main layout: sidebar + content -->
     <div class="d-flex flex-row flex-grow-1 main-layout">
-      <TreeExplorer
-        class="sidebar d-none d-md-flex"
-        :active-title="noteTitle"
-      />
+      <aside
+        id="explorer"
+        class="sidebar d-none"
+        :class="{'d-md-block': explorerVisible && dragWidth !== 0}"
+        :style="{width: explorerWidth + 'px'}"
+        aria-label="Explorer"
+      >
+        <TreeExplorer :active-title="noteTitle" />
+        <div
+          class="resize-handle"
+          role="separator"
+          tabindex="0"
+          aria-label="Explorer width"
+          aria-orientation="vertical"
+          aria-controls="explorer"
+          :aria-valuemin="minWidth"
+          :aria-valuemax="maxWidth"
+          :aria-valuenow="explorerWidth"
+          @pointerdown.prevent="startResize"
+          @pointermove="resize"
+          @lostpointercapture="finishResize"
+          @keydown.left.prevent="adjustWidth(-16)"
+          @keydown.right.prevent="adjustWidth(16)"
+        />
+      </aside>
       <div class="main-content d-flex flex-column flex-grow-1">
         <!-- Home -->
         <div
@@ -265,13 +340,27 @@ onUnmounted(() => {
 }
 
 .sidebar {
-  width: 240px;
-  min-width: 240px;
+  position: relative;
+  flex-shrink: 0;
   border-right: 1px solid var(--colour-border);
-  overflow: hidden;
+}
+
+.resize-handle {
+  position: absolute;
+  inset: 0 -5px 0 auto;
+  width: 9px;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+  z-index: 1;
+
+  &:hover, &:active, &:focus-visible {
+    background: linear-gradient(to right, transparent 3px, var(--colour-text-muted) 3px 6px, transparent 6px);
+  }
 }
 
 .main-content {
+  min-width: 0;
   min-height: 0;
 }
 

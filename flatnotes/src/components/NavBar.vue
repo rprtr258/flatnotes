@@ -8,6 +8,7 @@ import {vTooltip} from "../ui/tooltip";
 
 withDefaults(
   defineProps<{
+    explorerVisible: boolean;
     showLogo?: boolean;
     darkTheme?: boolean;
   }>(),
@@ -18,6 +19,7 @@ withDefaults(
 );
 
 defineEmits<{
+  toggleExplorer: [];
   toggleTheme: [];
   search: [];
 }>();
@@ -37,13 +39,25 @@ function navigate(href: string, event?: Event): void {
 
 <template>
   <div class="d-flex justify-content-between align-items-center">
-    <!-- Logo -->
-    <a
-      :href="constants.basePaths.home"
-      @click.prevent="navigate(constants.basePaths.home, $event)"
-    >
-      <Logo :class="{ invisible: !showLogo }" responsive />
-    </a>
+    <div class="d-flex align-items-center">
+      <button
+        type="button"
+        class="bttn d-none d-md-flex me-2"
+        aria-controls="explorer"
+        :aria-expanded="explorerVisible"
+        :aria-label="explorerVisible ? 'Hide explorer' : 'Show explorer'"
+        v-tooltip="explorerVisible ? 'Hide explorer' : 'Show explorer'"
+        @click="$emit('toggleExplorer')"
+      >
+        <Icon name="layout-sidebar" />
+      </button>
+      <a
+        :href="constants.basePaths.home"
+        @click.prevent="navigate(constants.basePaths.home, $event)"
+      >
+        <Logo :class="{ invisible: !showLogo }" responsive />
+      </a>
+    </div>
 
     <!-- Buttons -->
     <div class="d-flex">
@@ -102,6 +116,12 @@ function navigate(href: string, event?: Event): void {
 </template>
 
 <style lang="scss" scoped>
+[aria-controls="explorer"].fn-tooltip-visible::after {
+  left: 0;
+  transform: none;
+}
+
+
 // Use visibility hidden instead of v-show to maintain consistent height
 .invisible {
   visibility: hidden;
