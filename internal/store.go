@@ -25,11 +25,14 @@ func (app *App) getNote(title string) (Note, error) {
 
 // Return a list containing a Note object for every markdown file in the
 // notes directory, including those in nested subdirectories.
-func (app *App) getNotes() ([]Note, error) {
+func (app *App) getNotes(w directoryWatch) ([]Note, error) {
 	res := []Note{}
 	err := filepath.WalkDir(app.Dir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
+		}
+		if d.IsDir() && w != nil {
+			w.add(path)
 		}
 		if !d.Type().IsRegular() {
 			return nil
@@ -45,11 +48,7 @@ func (app *App) getNotes() ([]Note, error) {
 		if !isValidTitle(title) {
 			return nil
 		}
-		note, err := app.getNote(title)
-		if err != nil {
-			return fmt.Errorf("new note %q: %w", title, err)
-		}
-		res = append(res, note)
+		res = append(res, Note{Title: title, NotesDir: app.Dir})
 		return nil
 	})
 	if err != nil {
