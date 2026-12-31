@@ -10,10 +10,35 @@ import {SearchResultModel} from "../types.js";
 const props = defineProps<{ maxNotes?: number }>();
 
 const notes = ref<SearchResult[] | null>(null);
-const alphabetical = ref(false);
+const columns = ["Name", "Folder", "Tags", "Modified"] as const;
+type Column = typeof columns[number];
+const defaultSort = {column: "Modified", descending: true} as const;
+const sort = ref<{column: Column, descending: boolean}>(defaultSort);
+
+function toggleSort(column: Column): void {
+  if (sort.value.column !== column || column === "Modified" && sort.value.descending) {
+    sort.value = {column, descending: false};
+  } else if (sort.value.descending) {
+    sort.value = defaultSort;
+  } else {
+    sort.value = {column, descending: true};
+  }
+}
+
 const sorted = computed(() => {
   const list = notes.value ?? [];
-  return alphabetical.value ? [...list].sort((a,b) => a.title.localeCompare(b.title)) : list;
+  if (sort.value.column === "Modified" && sort.value.descending) return list;
+  const {column, descending} = sort.value;
+  return [...list].sort((left, right) => {
+    const a = descending ? right : left;
+    const b = descending ? left : right;
+    switch (column) {
+    case "Name": return a.name.localeCompare(b.name);
+    case "Folder": return a.folder.localeCompare(b.folder);
+    case "Tags": return a.tags.join(" ").localeCompare(b.tags.join(" "));
+    case "Modified": return (a.lastModified ?? 0) - (b.lastModified ?? 0);
+    }
+  });
 });
 const tags = ref<string[] | null>(null);
 const loadingFailed = ref(false);
@@ -90,11 +115,16 @@ onMounted(() => {
               @click.prevent="openTag(tag, $event)">#{{ tag }}</a>
           </div>
         </details>
-        <button class="bttn ms-auto" @click="alphabetical = !alphabetical">
-          <Icon name="arrow-down-up" /> {{ alphabetical ? "By name" : "Last modified" }}
+      </div>
+      <div class="file head">
+        <button v-for="column in columns" :key="column" type="button" @click="toggleSort(column)">
+          {{ column }}
+          <template v-if="sort.column === column">
+            <Icon :name="sort.descending ? 'arrow-down' : 'arrow-up'" />
+            <span class="visually-hidden">{{ sort.descending ? "descending" : "ascending" }}</span>
+          </template>
         </button>
       </div>
-      <div class="file head"><span>Name</span><span>Folder</span><span>Tags</span><span>Modified</span></div>
       <a v-for="note in sorted" :key="note.title" class="file" :href="note.href" @click.prevent="openNote(note.href, $event)">
         <span>{{ note.name }}</span><span>/{{ note.folder }}</span>
         <span><span v-for="tag in note.tags" :key="tag" class="tag me-1">#{{ tag }}</span></span>
@@ -120,6 +150,8 @@ details { position:relative; }
 .file > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
 .file > :last-child { text-align:right; font-size:12px; }
 .head { background:var(--colour-background-elevated); min-height:30px; border-radius:5px 5px 0 0; }
+.head button { background:none; border:0; padding:0; color:inherit; text-align:left; white-space:nowrap; }
+.head button:hover { color:var(--colour-text); }
 a.file > :first-child { color:var(--colour-text); font-size:14px; font-weight:500; }
 a.file:hover { background:var(--colour-background-highlight); }
 @media(max-width:1000px){
