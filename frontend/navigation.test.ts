@@ -41,13 +41,14 @@ test("editor renders native links and leaves modified clicks to the browser", ()
   globalThis.Node = window.Node;
   const view = new EditorView({
     parent: document.body,
-    doc: "See [book](Dune.md) [Home] www.example.com [unsafe](javascript:alert)",
+    doc: "See [book](Dune.md) [Home] www.example.com [unsafe](javascript:alert) [#Getting Started] [My Guide#100% ready]",
     extensions: [markdown({extensions: [GFM]}), noteTitleFacet.of("Books/index"), linkPlugin()],
   });
   try {
     const links = view.dom.querySelectorAll("a.sb-link");
     expect(Array.from(links, a => a.getAttribute("href"))).toEqual([
       "/note/Books/Dune", "/note/Home", "https://www.example.com",
+      "/note/Books/index#Getting%20Started", "/note/My%20Guide#100%25%20ready",
     ]);
     expect(links[2].getAttribute("target")).toBe("_blank");
     for (const [type, options] of [["click", {metaKey: true}], ["auxclick", {button: 1}], ["contextmenu", {button: 2}]] as const) {

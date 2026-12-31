@@ -10,7 +10,14 @@ import (
 func (s *Snapshot) addLink(note string, line int, label, raw string, image, wiki bool) {
 	r := row{"note": note, "line": line, "text": label, "raw": raw, "image": image, "fragment": nil, "broken": nil, "target": raw, "kind": "external"}
 	s.Tables["links"] = append(s.Tables["links"], r)
-	u, err := url.Parse(raw)
+	var u *url.URL
+	var err error
+	if wiki && !image {
+		title, fragment, _ := strings.Cut(raw, "#")
+		u = &url.URL{Path: title, Fragment: fragment}
+	} else {
+		u, err = url.Parse(raw)
+	}
 	if err != nil {
 		r["broken"] = true
 		s.AddDiagnostic("warning", "markdown-link", note+".md", line, 1, "Invalid URL", raw)

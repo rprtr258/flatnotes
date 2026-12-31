@@ -26,6 +26,7 @@ Another key design principle is not to take your notes hostage. Your notes are j
 WildPaper rebuilds its search index and parsed Markdown cache from your files. You can add, edit and delete Markdown files outside of WildPaper while it is running.
 
 ## Features
+* Use `[#Getting Started]` to jump to a heading in this note or `[Guide#Getting Started]` to jump to it in `Guide.md`. Note names in bracket links start at the notebook root.
 * Drop files onto a note to insert Markdown links at the drop position. PNG, JPEG, GIF, WebP and BMP images display inline. Files within the upload limit are stored in the shared `assets/` directory in the notes directory.
 * Advanced search functionality.
 * Note "tagging" functionality.

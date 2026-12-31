@@ -104,3 +104,21 @@ func TestExternal(t *testing.T) {
 	_, err := dialPublic(context.Background(), "tcp", "127.0.0.1:80")
 	require.ErrorIs(t, err, errBlocked)
 }
+
+func TestBracketAnchors(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, "nested/index.md", "# Getting Started\n\n[#Getting Started] [My Guide#100% ready] [#Missing] `[#ignored]`")
+	write(t, dir, "My Guide.md", "# 100% ready")
+	s, err := Scan(dir)
+	require.NoError(t, err)
+	links := s.Tables["links"]
+	require.Len(t, links, 3)
+	require.Equal(t, "nested/index", links[0]["target"])
+	require.Equal(t, "Getting Started", links[0]["fragment"])
+	require.Equal(t, false, links[0]["broken"])
+	require.Equal(t, "My Guide", links[1]["target"])
+	require.Equal(t, false, links[1]["broken"])
+	require.Equal(t, true, links[2]["broken"])
+	require.Contains(t, s.Doctor(), "broken-anchor")
+}

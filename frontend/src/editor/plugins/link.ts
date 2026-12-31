@@ -183,7 +183,12 @@ function linkHref(state: EditorState, node: SyntaxNode): string | null {
   }
   const range = linkTextRange(state, node);
   if (range === null) return null;
-  return noteHref(state.sliceDoc(range.textFrom, range.textTo));
+  const target = state.sliceDoc(range.textFrom, range.textTo);
+  const hash = target.indexOf("#");
+  if (hash < 0) return noteHref(target);
+  const hashStr = target.slice(0, hash);
+  const title = hashStr !== "" ? hashStr : state.facet(noteTitleFacet);
+  return noteHref(title) + "#" + encodeURIComponent(target.slice(hash + 1));
 }
 
 // Ensures a bare URL is openable: leaves scheme-bearing URLs (http,
