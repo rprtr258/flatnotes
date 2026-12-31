@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {ref, computed, onMounted, watch, nextTick, type ComponentPublicInstance} from "vue";
+import {ref, computed, onMounted, onUnmounted, watch, nextTick, type ComponentPublicInstance} from "vue";
 import {eventBus} from "../eventBus";
 import Icon from "../ui/Icon.vue";
 import LoadingIndicator from "./LoadingIndicator.vue";
@@ -127,21 +127,30 @@ function navigate(row: FlatRow, event: Event): void {
   eventBus.emit("navigate", { href, event });
 }
 
+let latestRequest = 0;
+
 function getNotes(): void {
+  const request = ++latestRequest;
   loadingFailed.value = false;
   api<SearchResultModel[]>("/api/search", {
     params: { term: "*", sort: "title", order: "asc" },
   })
     .then((response) => {
-      notes.value = response;
+      if (request === latestRequest) notes.value = response;
     })
     .catch((error) => {
+      if (request !== latestRequest) return;
       loadingFailed.value = true;
       eventBus.emit("unhandled-server-error", { error });
     });
 }
 
-onMounted(getNotes);
+onMounted(() => {
+  eventBus.on("update-note-title", getNotes);
+  getNotes();
+});
+
+onUnmounted(() => eventBus.off("update-note-title", getNotes));
 </script>
 
 <template>
