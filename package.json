@@ -28,6 +28,7 @@
     "@lezer/common": "^1.5.6",
     "@lezer/markdown": "^1.8.1",
     "@lezer/highlight": "^1.2.5",
+    "katex": "^0.19.6",
     "mitt": "3.0.1",
     "vue": "3.5.46",
     "@codemirror/autocomplete": "^6.20.4",

@@ -3,6 +3,8 @@ import {compileScript, parse} from "vue/compiler-sfc";
 
 // Vue captures document at import time, so Bun preloads this setup before tests.
 export const browser = new Window({url: "http://localhost/note/A"});
+// Match the standards mode of frontend/index.html for KaTeX.
+Object.defineProperty(browser.document, "compatMode", {value: "CSS1Compat"});
 for (const key of ["window", "document", "history", "location", "localStorage", "sessionStorage", "HTMLElement", "Element", "SVGElement", "Document", "ShadowRoot", "navigator"] as const) {
   Object.defineProperty(globalThis, key, {value: browser[key], configurable: true});
 }

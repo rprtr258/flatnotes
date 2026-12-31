@@ -22,6 +22,8 @@ import {tags} from "@lezer/highlight";
 import {markdown, markdownLanguage} from "@codemirror/lang-markdown";
 import {languages} from "@codemirror/language-data";
 import {GFM} from "@lezer/markdown";
+import {mathMarkdown} from "./plugins/math.js";
+import "katex/dist/katex.min.css";
 import {configuration, Issue} from "../config.js";
 import {configCompletions} from "./plugins/config.js";
 import {noteTitleFacet} from "./plugins/link.js";
@@ -215,7 +217,7 @@ onMounted(() => {
           base: markdownLanguage,
           codeLanguages: languages,
           addKeymap: true,
-          extensions: [GFM],
+          extensions: [GFM, mathMarkdown],
         }),
         syntaxHighlighting(highlightStyle),
         ...cleanPlugins(),

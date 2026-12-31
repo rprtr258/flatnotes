@@ -1,3 +1,4 @@
+import {mathPlugin} from "./plugins/math.js";
 import {queryPlugin} from "./plugins/query.js";
 import {Extension} from "@codemirror/state";
 import {lineWrapperPlugin} from "./lineWrapper.js";
@@ -11,6 +12,7 @@ import {frontmatterPlugin} from "./plugins/frontmatter.js";
 export function cleanPlugins(): Extension[] {
   return [
     frontmatterPlugin(),
+    mathPlugin(),
     lineWrapperPlugin(),
     linkPlugin(),
     emphasisPlugin(),
