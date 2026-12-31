@@ -10,6 +10,7 @@ import (
 
 type Term struct {
 	Term string
+	Word string
 	I, J int
 }
 
@@ -56,8 +57,13 @@ func tokenize(s string) iter.Seq[Term] {
 func Analyze(text string) iter.Seq[Term] {
 	return tokenize(text).
 		Map(func(term Term) Term {
-			// stemmed tokens
-			term.Term = snowballeng.Stem(strings.ToLower(term.Term), false)
+			term.Word = strings.ToLower(term.Term)
+			term.Term = snowballeng.Stem(term.Word, false)
 			return term
 		})
+}
+
+// Matches retains stem matches while allowing incomplete words during typing.
+func (q Term) Matches(word, stem string) bool {
+	return q.Term == stem || strings.HasPrefix(word, q.Word)
 }

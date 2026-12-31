@@ -189,7 +189,6 @@ function openNote(href: string, event?: Event): void {
           class="bttn result"
           :class="{ 'mb-3': searchResultsIncludeHighlights && showHighlights }"
         >
-          <p>{{result.score.toFixed(5)}}</p>
           <a :href="result.href" @click.prevent="openNote(result.href, $event)">
             <div class="d-flex justify-content-between">
               <p v-if="showHighlights && result.titleHighlights" class="result-title" v-html="result.titleHighlights" />

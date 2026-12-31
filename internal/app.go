@@ -116,7 +116,7 @@ func highlight(text string, terms []fts.Term) string {
 		var b strings.Builder
 		last := 0
 		for term := range fts.Analyze(line) {
-			if !slices.ContainsFunc(terms, func(q fts.Term) bool { return q.Term == term.Term }) {
+			if !slices.ContainsFunc(terms, func(q fts.Term) bool { return q.Matches(term.Word, term.Term) }) {
 				continue
 			}
 			prefix := line[last:term.I]

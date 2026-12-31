@@ -20,6 +20,7 @@ type Document interface {
 // Index is an inverted Index. It maps tokens to document IDs.
 type Index[D Document] struct {
 	mu    sync.RWMutex
+	stems map[posting]string
 	byDoc map[string][]posting
 	// Field -> Term -> Document ID -> Term count in document field
 	InvIndex map[string]map[string]map[string]int
@@ -45,6 +46,7 @@ func NewIndex[D Document]() *Index[D] {
 	return &Index[D]{
 		mu:       sync.RWMutex{},
 		InvIndex: InvIndex,
+		stems:    make(map[posting]string),
 		byDoc:    make(map[string][]posting),
 		TermFreq: TermFreq,
 	}
@@ -70,7 +72,8 @@ func (idx *Index[D]) Add(docs ...D) {
 	for _, doc := range docs {
 		for fieldName, field := range doc.Fields() {
 			Analyze(field.Content)(func(term Term) bool {
-				idx.add(fieldName, term.Term, doc.ID(), 1)
+				idx.add(fieldName, term.Word, doc.ID(), 1)
+				idx.stems[posting{fieldName, term.Word}] = term.Term
 				return true
 			})
 			for _, term := range field.Terms {
@@ -89,6 +92,7 @@ func (idx *Index[D]) Delete(id string) {
 		idx.TermFreq[p.field][p.term] -= docs[id]
 		delete(docs, id)
 		if len(docs) == 0 {
+			delete(idx.stems, p)
 			delete(idx.InvIndex[p.field], p.term)
 			delete(idx.TermFreq[p.field], p.term)
 		}
@@ -112,13 +116,22 @@ func (idx *Index[D]) Search(query string, tags []string) []Hit {
 
 	queryTokens := Analyze(query).Slice()
 	for fieldName, field := range fun.Zero[D]().Fields() {
-		for _, token := range queryTokens {
-			for docID, cnt := range idx.InvIndex[fieldName][token.Term] {
-				if idx.TermFreq[fieldName][token.Term] == 0 {
-					continue
+		if len(queryTokens) == 0 {
+			break
+		}
+		for word, docs := range idx.InvIndex[fieldName] {
+			stem := idx.stems[posting{fieldName, word}]
+			weight := 0.0
+			for _, token := range queryTokens {
+				if token.Matches(word, stem) {
+					weight += field.Weight
 				}
-
-				scores[docID] += float64(cnt) / float64(idx.TermFreq[fieldName][token.Term]) * field.Weight
+			}
+			if weight == 0 {
+				continue
+			}
+			for docID, cnt := range docs {
+				scores[docID] += float64(cnt) / float64(idx.TermFreq[fieldName][word]) * weight
 			}
 		}
 	}
