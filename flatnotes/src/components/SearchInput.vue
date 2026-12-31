@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import {ref, watch, onMounted, onUnmounted} from "vue";
-import {eventBus} from "../eventBus";
+import {eventBus} from "../eventBus.js";
 
-const props = defineProps<{ initialValue?: string; compact?: boolean; placeholder?: string }>();
-const emit = defineEmits<{ search: [term: string]; move: [delta: number]; open: [] }>();
+const props = defineProps<{ initialValue?: string, compact?: boolean, placeholder?: string }>();
+const emit = defineEmits<{ search: [term: string], move: [delta: number], open: [] }>();
 const query = ref(props.initialValue ?? "");
 const includeHighlightClass = ref(false);
 const input = ref<HTMLInputElement | null>(null);
@@ -18,7 +18,7 @@ watch(query, value => {
   window.clearTimeout(timer);
   const term = value.trim();
   if (term === (props.initialValue ?? "")) return;
-  if (!term) emit("search", "");
+  if (term === "") emit("search", "");
   else timer = window.setTimeout(() => emit("search", term), 150);
 });
 
@@ -54,7 +54,7 @@ onMounted(() => {
 onUnmounted(() => {
   window.clearTimeout(timer);
   eventBus.off("highlight-search-input", highlightSearchInput);
-  if (highlightTimer) window.clearTimeout(highlightTimer);
+  window.clearTimeout(highlightTimer);
 });
 </script>
 

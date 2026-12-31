@@ -1,6 +1,6 @@
-import type {Extension, EditorState} from "@codemirror/state";
-import {Decoration, type DecorationSet, WidgetType} from "@codemirror/view";
-import {decoratorStateField, isCursorInRange} from "../util";
+import {Extension, EditorState} from "@codemirror/state";
+import {Decoration, DecorationSet, WidgetType} from "@codemirror/view";
+import {decoratorStateField, isCursorInRange} from "../util.js";
 
 // @lezer/markdown has no frontmatter grammar node, so the block is detected
 // manually: a leading block at offset 0 delimited by "---" lines.
@@ -30,7 +30,7 @@ export function frontmatterPlugin(): Extension {
   return decoratorStateField((state: EditorState): DecorationSet => {
     const doc = state.doc.toString();
     const match = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(doc);
-    if (!match) return Decoration.none;
+    if (match === null) return Decoration.none;
     const from = 0;
     const to = match[0].length;
     if (isCursorInRange(state, from, to)) return Decoration.none;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {toasts, removeToast} from "../composables/useToast";
+import {toasts, removeToast} from "../composables/useToast.js";
 </script>
 
 <template>

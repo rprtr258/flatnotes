@@ -1,7 +1,8 @@
+import {mockFetch} from "./vue-test-setup.js";
 import TreeExplorer from "./src/components/TreeExplorer.vue";
-import {removeNote, saveNote} from "./src/notes";
+import {removeNote, saveNote} from "./src/notes.js";
 import {afterEach, expect, test} from "bun:test";
-import {createApp, h, ref, type App} from "vue";
+import {createApp, h, ref, App} from "vue";
 import SearchResults from "./src/components/SearchResults.vue";
 import RecentlyModified from "./src/components/RecentlyModified.vue";
 import Modal from "./src/ui/Modal.vue";
@@ -19,7 +20,7 @@ test("search ignores stale results and falls back to score for invalid sort valu
   history.replaceState(null, "", "/search?sortBy=1bad");
   const first = Promise.withResolvers<Response>();
   const results = (title: string) => Response.json([{title, score: 1, lastModified: 1}]);
-  globalThis.fetch = async path => String(path).endsWith("=old") ? first.promise : results("new");
+  mockFetch(async path => typeof path === "string" && path.endsWith("=old") ? first.promise : results("new"));
   const term = ref("old");
   const root = document.createElement("div");
   app = createApp(() => h(SearchResults, {searchTerm: term.value}));
@@ -34,7 +35,7 @@ test("search ignores stale results and falls back to score for invalid sort valu
 });
 
 test("empty tags preserve the first note prompt", async () => {
-  globalThis.fetch = async () => Response.json([]);
+  mockFetch(async () => Response.json([]));
   const root = document.createElement("div");
   app = createApp(RecentlyModified);
   app.mount(root);
@@ -54,19 +55,20 @@ test("unmounting an open modal restores body scrolling", () => {
 test("explorer reflects creates, moves and deletes even when an older search finishes last", async () => {
   const initial = Promise.withResolvers<Response>();
   let titles: string[] = [];
-  globalThis.fetch = async (path, options) => {
-    if (options.method === "GET") return Response.json(titles.map(title => ({title})));
-    if (options.method === "DELETE") {
+  mockFetch(async (_path, options) => {
+    if (options?.method === "GET") return Response.json(titles.map(title => ({title})));
+    if (options?.method === "DELETE") {
       titles = [];
       return new Response(null, {status: 204});
     }
-    const body = JSON.parse(options.body);
+    if (typeof options?.body !== "string") throw new Error("Expected a JSON body");
+    const body = JSON.parse(options.body) as {newTitle?: string, title: string};
     const title = body.newTitle ?? body.title;
     titles = [title];
     return Response.json({title, lastModified: 1});
-  };
+  });
   const server = globalThis.fetch;
-  globalThis.fetch = () => initial.promise;
+  mockFetch(() => initial.promise);
   const root = document.createElement("div");
   const activeTitle = ref<string | null>(null);
   app = createApp(() => h(TreeExplorer, {activeTitle: activeTitle.value}));

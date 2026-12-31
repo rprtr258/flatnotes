@@ -1,21 +1,21 @@
 export function getSearchParam(paramName: string, defaultValue: string | null = null): string | null {
   const urlSearchParams = new URLSearchParams(window.location.search);
   const paramValue = urlSearchParams.get(paramName);
-  return paramValue != null ? paramValue : defaultValue;
+  return paramValue ?? defaultValue;
 }
 
 export function getSearchParamBool(paramName: string, defaultValue: boolean | null = null): boolean | null {
   const paramValue = getSearchParam(paramName);
-  if (paramValue == null) {
+  if (paramValue === null) {
     return defaultValue;
   }
   switch (paramValue.toLowerCase()) {
-    case "true":
-      return true;
-    case "false":
-      return false;
-    default:
-      return defaultValue;
+  case "true":
+    return true;
+  case "false":
+    return false;
+  default:
+    return defaultValue;
   }
 }
 

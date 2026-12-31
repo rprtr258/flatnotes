@@ -3,11 +3,11 @@ import {reactive} from "vue";
 type OkVariant = "primary" | "danger" | "warning";
 
 type ConfirmState = {
-  open: boolean;
-  message: string;
-  title: string;
-  okVariant: OkVariant;
-  resolve: ((value: boolean) => void) | null;
+  open: boolean,
+  message: string,
+  title: string,
+  okVariant: OkVariant,
+  resolve: ((value: boolean) => void) | null,
 };
 
 export const confirmState = reactive<ConfirmState>({
@@ -20,7 +20,7 @@ export const confirmState = reactive<ConfirmState>({
 
 export function msgBoxConfirm(
   message: string,
-  opts: { title?: string; okVariant?: OkVariant; centered?: boolean } = {},
+  opts: { title?: string, okVariant?: OkVariant, centered?: boolean } = {},
 ): Promise<boolean> {
   return new Promise((resolve) => {
     confirmState.message = message;

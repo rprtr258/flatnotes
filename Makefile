@@ -18,6 +18,7 @@ frontend:
 
 .PHONY: lint
 lint:
+	bun run lint
 	golangci-lint run -c .golangci.yml ./...
 
 .PHONY: format

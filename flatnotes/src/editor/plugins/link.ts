@@ -1,14 +1,14 @@
-import {Facet, type Extension, type EditorState} from "@codemirror/state";
+import {Facet, Extension, EditorState} from "@codemirror/state";
 import {
   Decoration,
   EditorView,
   WidgetType,
-  type DecorationSet,
+  DecorationSet,
 } from "@codemirror/view";
 import {syntaxTree} from "@codemirror/language";
-import type {SyntaxNode, SyntaxNodeRef} from "@lezer/common";
-import {eventBus} from "../../eventBus";
-import {decoratorStateField, isCursorInRange} from "../util";
+import {SyntaxNode, SyntaxNodeRef} from "@lezer/common";
+import {eventBus} from "../../eventBus.js";
+import {decoratorStateField, isCursorInRange} from "../util.js";
 
 // Lezer child node names (verified in node_modules/@lezer/markdown):
 //   Link, Image  -> container nodes
@@ -24,10 +24,10 @@ import {decoratorStateField, isCursorInRange} from "../util";
 // widget on its own line above it.
 
 // The title of the note currently being edited (slash-separated, e.g.
-// "sub/note"). Used to resolve relative image paths against the note's
+// "sub/note"). It resolves relative image paths against the note's
 // directory via the /attachments route.
 export const noteTitleFacet = Facet.define<string, string>({
-  combine: (values) => (values.length ? values[values.length - 1] : ""),
+  combine: (values) => (values.length > 0 ? values[values.length - 1] : ""),
 });
 
 // Builds a URL the backend can serve for an image path, resolving it
@@ -63,10 +63,10 @@ function resolveImageSrc(src: string, noteTitle: string): string {
 function linkTextRange(
   state: EditorState,
   ref: SyntaxNodeRef,
-): { textFrom: number; textTo: number } | null {
+): { textFrom: number, textTo: number } | null {
   let open: number | null = null;
   let close: number | null = null;
-  for (let child = ref.node.firstChild; child; child = child.nextSibling) {
+  for (let child = ref.node.firstChild; child !== null; child = child.nextSibling) {
     if (child.name !== "LinkMark") continue;
     const text = state.sliceDoc(child.from, child.to);
     if (text === "[" && open === null) {
@@ -76,7 +76,7 @@ function linkTextRange(
     }
   }
   if (open === null || close === null || open >= close) return null;
-  return { textFrom: open, textTo: close };
+  return {textFrom: open, textTo: close};
 }
 
 // Renders an inline <img> for an Image node.
@@ -104,12 +104,12 @@ class ImageWidget extends WidgetType {
 function resolveImage(
   state: EditorState,
   ref: SyntaxNodeRef,
-): { src: string; alt: string } | null {
+): { src: string, alt: string } | null {
   let url: string | null = null;
   let linkChild: SyntaxNodeRef | null = null;
   let openEnd: number | null = null; // end of the leading "![" mark
   let altClose: number | null = null; // start of the "]" closing the alt text
-  for (let child = ref.node.firstChild; child; child = child.nextSibling) {
+  for (let child = ref.node.firstChild; child !== null; child = child.nextSibling) {
     if (child.name === "URL") {
       url = state.sliceDoc(child.from, child.to);
     } else if (child.name === "Link") {
@@ -129,14 +129,14 @@ function resolveImage(
       openEnd !== null && altClose !== null
         ? state.sliceDoc(openEnd, altClose)
         : "";
-    return { src: url, alt };
+    return {src: url, alt};
   }
   if (linkChild !== null) {
     // ![[filename]] — the inner Link's text is the filename
     const inner = linkTextRange(state, linkChild);
-    if (!inner) return null;
+    if (inner === null) return null;
     const filename = state.sliceDoc(inner.textFrom, inner.textTo);
-    return { src: filename, alt: filename };
+    return {src: filename, alt: filename};
   }
   return null;
 }
@@ -152,11 +152,11 @@ function noteHref(notePath: string): string {
 // parser exposes as a bracketed Link with no URL child) yields the note URL
 // built from the link text. Returns null for unrecognised shapes.
 function linkHref(state: EditorState, node: SyntaxNode): string | null {
-  for (let child = node.firstChild; child; child = child.nextSibling) {
+  for (let child = node.firstChild; child !== null; child = child.nextSibling) {
     if (child.name === "URL") return state.sliceDoc(child.from, child.to);
   }
   const range = linkTextRange(state, node);
-  if (!range) return null;
+  if (range === null) return null;
   return noteHref(state.sliceDoc(range.textFrom, range.textTo));
 }
 
@@ -174,7 +174,7 @@ function normalizeUrl(url: string): string {
 // else — external URLs, static files, attachments — opens in a new tab.
 function openLink(href: string, event?: MouseEvent): void {
   if (href.startsWith("/note/")) {
-    eventBus.emit("navigate", { href, event });
+    eventBus.emit("navigate", {href, event});
   } else {
     window.open(href, "_blank", "noopener,noreferrer");
   }
@@ -193,13 +193,13 @@ function resolveClickHref(state: EditorState, node: SyntaxNode): string | null {
 // navigates (instead of placing the cursor) when a rendered link is clicked.
 export function linkPlugin(): Extension {
   const decorationsField = decoratorStateField((state: EditorState): DecorationSet => {
-    const decorations: { from: number; to: number; value: Decoration }[] = [];
+    const decorations: { from: number, to: number, value: Decoration }[] = [];
     const noteTitle = state.facet(noteTitleFacet);
     syntaxTree(state).iterate({
       enter(node) {
         if (node.name === "Image") {
           const img = resolveImage(state, node);
-          if (!img) return;
+          if (img === null) return;
           const src = resolveImageSrc(img.src, noteTitle);
           if (isCursorInRange(state, node.from, node.to)) {
             // Cursor inside: keep the raw markdown editable and show the
@@ -229,21 +229,21 @@ export function linkPlugin(): Extension {
           // URL of `<https://x.com>`). URLs that belong to a Link/Image are
           // handled (or hidden) by their parent branch.
           const parent = node.node.parent;
-          if (parent && (parent.name === "Link" || parent.name === "Image")) {
+          if (parent !== null && (parent.name === "Link" || parent.name === "Image")) {
             return;
           }
           if (isCursorInRange(state, node.from, node.to)) return;
           decorations.push({
             from: node.from,
             to: node.to,
-            value: Decoration.mark({ class: "sb-link" }),
+            value: Decoration.mark({class: "sb-link"}),
           });
           return;
         }
         if (node.name !== "Link") return;
         if (isCursorInRange(state, node.from, node.to)) return;
         const range = linkTextRange(state, node);
-        if (!range) return; // autolink or unrecognised shape: leave raw
+        if (range === null) return; // autolink or unrecognised shape: leave raw
         // Hide the leading markup ("[") and trailing markup ("](url)").
         decorations.push({
           from: node.from,
@@ -253,7 +253,7 @@ export function linkPlugin(): Extension {
         decorations.push({
           from: range.textFrom,
           to: range.textTo,
-          value: Decoration.mark({ class: "sb-link" }),
+          value: Decoration.mark({class: "sb-link"}),
         });
         decorations.push({
           from: range.textTo,
@@ -274,15 +274,15 @@ export function linkPlugin(): Extension {
     mousedown(event: MouseEvent, view: EditorView): boolean {
       if (event.button !== 0) return false;
       const domTarget = event.target;
-      if (!(domTarget instanceof Element) || !domTarget.closest(".sb-link")) {
+      if (!(domTarget instanceof Element) || domTarget.closest(".sb-link") === null) {
         return false;
       }
-      const pos = view.posAtCoords({ x: event.clientX, y: event.clientY });
-      if (pos == null) return false;
+      const pos = view.posAtCoords({x: event.clientX, y: event.clientY});
+      if (pos === null) return false;
       let target: SyntaxNode | null = null;
       for (
         let n: SyntaxNode | null = syntaxTree(view.state).resolve(pos, 1);
-        n;
+        n !== null;
         n = n.parent
       ) {
         if (n.name === "Link" || n.name === "URL") {
@@ -290,9 +290,9 @@ export function linkPlugin(): Extension {
           break;
         }
       }
-      if (!target) return false;
+      if (target === null) return false;
       const href = resolveClickHref(view.state, target);
-      if (!href) return false;
+      if (href === null || href === "") return false;
       openLink(href, event);
       return true;
     },

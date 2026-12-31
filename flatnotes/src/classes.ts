@@ -1,5 +1,5 @@
-import {basePaths} from "./constants";
-import type {SearchResultModel} from "./types";
+import {basePaths} from "./constants.js";
+import {SearchResultModel} from "./types.js";
 
 export class Note {
   title: string;
@@ -41,14 +41,12 @@ export class SearchResult extends Note {
   }
 
   get titleHighlightsOrTitle(): string {
-    return this.titleHighlights ? this.titleHighlights : this.title;
+    return this.titleHighlights !== null && this.titleHighlights !== "" ? this.titleHighlights : this.title;
   }
 
   get includesHighlights(): boolean {
-    return Boolean(
-      this.titleHighlights ||
-        this.contentHighlights ||
-        (this.tagMatches != null && this.tagMatches.length > 0),
-    );
+    return (this.titleHighlights ?? "") !== "" ||
+      (this.contentHighlights ?? "") !== "" ||
+      (this.tagMatches?.length ?? 0) > 0;
   }
 }

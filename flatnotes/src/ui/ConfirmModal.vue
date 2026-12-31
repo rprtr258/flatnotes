@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import Modal from "./Modal.vue";
-import {confirmState, resolveConfirm} from "../composables/useModal";
+import {confirmState, resolveConfirm} from "../composables/useModal.js";
 
 function onOk(): void {
   resolveConfirm(true);

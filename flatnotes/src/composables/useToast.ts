@@ -3,18 +3,18 @@ import {reactive} from "vue";
 type ToastVariant = "default" | "danger" | "success";
 
 type ToastItem = {
-  id: number;
-  message: string;
-  variant: ToastVariant;
+  id: number,
+  message: string,
+  variant: ToastVariant,
 };
 
 export const toasts = reactive<ToastItem[]>([]);
 
 let nextId = 1;
 
-export function toast(message: string, opts: { variant?: ToastVariant; timeout?: number } = {}): void {
+export function toast(message: string, opts: { variant?: ToastVariant, timeout?: number } = {}): void {
   const id = nextId++;
-  toasts.push({ id, message, variant: opts.variant ?? "default" });
+  toasts.push({id, message, variant: opts.variant ?? "default"});
   const timeout = opts.timeout ?? 4000;
   if (timeout > 0) {
     setTimeout(() => removeToast(id), timeout);

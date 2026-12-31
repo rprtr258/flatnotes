@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import {ref, computed, watch} from "vue";
-import * as constants from "../constants";
-import * as helpers from "../helpers";
-import {eventBus} from "../eventBus";
+import * as constants from "../constants.js";
+import * as helpers from "../helpers.js";
+import {eventBus} from "../eventBus.js";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import Icon from "../ui/Icon.vue";
-import {vTooltip} from "../ui/tooltip";
-import type {SearchResult} from "../classes";
-import {useNoteSearch, useResultSelection} from "../composables/useNoteSearch";
+import {vTooltip} from "../ui/tooltip.js";
+import {SearchResult} from "../classes.js";
+import {useNoteSearch, useResultSelection} from "../composables/useNoteSearch.js";
 
-const props = defineProps<{ searchTerm: string | null; modal?: boolean }>();
+const props = defineProps<{ searchTerm: string | null, modal?: boolean }>();
 
 const {results: searchResults, failed} = useNoteSearch(() => props.searchTerm);
 const searchResultsIncludeHighlights = computed(() => searchResults.value?.some(result => result.includesHighlights));
@@ -30,14 +30,14 @@ type ResultGroup = {
 const sortByIsGrouped = computed(() => sortBy.value === constants.searchSortOptions.title);
 
 const resultsGrouped = computed<ResultGroup[]>(() => {
-  if (!searchResults.value) return [];
+  if (searchResults.value === null) return [];
   switch (sortBy.value) {
-    case constants.searchSortOptions.title:
-      return resultsByTitle();
-    case constants.searchSortOptions.lastModified:
-      return resultsByLastModified();
-    default:
-      return resultsByScore();
+  case constants.searchSortOptions.title:
+    return resultsByTitle();
+  case constants.searchSortOptions.lastModified:
+    return resultsByLastModified();
+  default:
+    return resultsByScore();
   }
 });
 
@@ -46,7 +46,7 @@ const {selected, select, move, openSelected} = useResultSelection(
   orderedResults, result => openNote(result.href),
 );
 
-defineExpose({ move, openSelected });
+defineExpose({move, openSelected});
 
 watch(sortBy, (value) => {
   if (!props.modal) helpers.setSearchParam(constants.params.sortBy, String(value));
@@ -65,14 +65,14 @@ watch(
       showHighlights.value = helpers.getSearchParamBool(constants.params.showHighlights) ?? true;
     }
   },
-  { immediate: true },
+  {immediate: true},
 );
 
 function resultsByScore(): ResultGroup[] {
   return [
     {
       name: "_",
-      searchResults: [...searchResults.value!].sort((i, j) => j.score - i.score),
+      searchResults: [...(searchResults.value ?? [])].sort((i, j) => j.score - i.score),
     },
   ];
 }
@@ -81,7 +81,7 @@ function resultsByLastModified(): ResultGroup[] {
   return [
     {
       name: "_",
-      searchResults: [...searchResults.value!].sort(
+      searchResults: [...(searchResults.value ?? [])].sort(
         (a, b) => (b.lastModified ?? 0) - (a.lastModified ?? 0),
       ),
     },
@@ -91,35 +91,35 @@ function resultsByLastModified(): ResultGroup[] {
 function resultsByTitle(): ResultGroup[] {
   const notesGroupedDict: Record<string, SearchResult[]> = {};
   const specialCharGroupTitle = "#";
-  [specialCharGroupTitle, ...constants.alphabet].forEach((group) => {
+  for (const group of [specialCharGroupTitle, ...constants.alphabet]) {
     notesGroupedDict[group] = [];
-  });
+  }
 
-  searchResults.value!.forEach((searchResult) => {
+  for (const searchResult of searchResults.value ?? []) {
     const firstCharUpper = searchResult.title[0].toUpperCase();
     if (constants.alphabet.includes(firstCharUpper)) {
       notesGroupedDict[firstCharUpper].push(searchResult);
     } else {
       notesGroupedDict[specialCharGroupTitle].push(searchResult);
     }
-  });
+  }
 
   const notesGroupedArray: ResultGroup[] = [];
-  Object.entries(notesGroupedDict).forEach(([name, results]) => {
-    if (results.length) {
+  for (const [name, results] of Object.entries(notesGroupedDict)) {
+    if (results.length > 0) {
       notesGroupedArray.push({
         name,
         searchResults: results.sort((a, b) => a.title.localeCompare(b.title)),
       });
     }
-  });
+  }
 
   notesGroupedArray.sort((a, b) => a.name.localeCompare(b.name));
   return notesGroupedArray;
 }
 
 function openNote(href: string, event?: Event): void {
-  eventBus.emit("navigate", { href, event });
+  eventBus.emit("navigate", {href, event});
 }
 
 </script>

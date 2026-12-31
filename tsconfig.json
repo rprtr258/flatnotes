@@ -19,7 +19,7 @@
     "paths": {
       "@/*": ["./flatnotes/src/*"]
     },
-    "types": ["vite/client", "node"]
+    "types": ["vite/client", "node", "bun"]
   },
-  "include": ["flatnotes/src/**/*.ts", "flatnotes/src/**/*.vue", "vite.config.ts"]
+  "include": ["flatnotes/**/*.ts", "flatnotes/**/*.vue", "scripts/**/*.ts", "vite.config.ts"]
 }

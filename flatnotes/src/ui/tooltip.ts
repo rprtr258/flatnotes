@@ -1,10 +1,10 @@
-import type {Directive, DirectiveBinding} from "vue";
+import {Directive, DirectiveBinding} from "vue";
 
 type TooltipEl = HTMLElement & {
-  _fnTooltipShow: () => void;
-  _fnTooltipHide: () => void;
-  _fnTooltipKey: () => void;
-  _tooltipText: string;
+  _fnTooltipShow: () => void,
+  _fnTooltipHide: () => void,
+  _fnTooltipKey: () => void,
+  _tooltipText: string,
 };
 
 function update(el: TooltipEl, binding: DirectiveBinding<string | undefined>): void {

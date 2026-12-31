@@ -3,7 +3,7 @@ import {computed, ref, watch, onMounted, onUnmounted, nextTick} from "vue";
 import Mousetrap from "mousetrap";
 
 import NavBar from "./NavBar.vue";
-import {Note} from "../classes";
+import {Note} from "../classes.js";
 import Logo from "./Logo.vue";
 import SearchInput from "./SearchInput.vue";
 import OpenModal from "./OpenModal.vue";
@@ -45,10 +45,11 @@ watch(explorerVisible, visible => localStorage.setItem("explorerVisible", String
 
 const minWidth = 160;
 const maxWidth = ref(Math.floor(window.innerWidth / 2));
-const preferredWidth = ref(Number(localStorage.getItem("explorerWidth")) || 240);
+const storedWidth = Number(localStorage.getItem("explorerWidth"));
+const preferredWidth = ref(Number.isFinite(storedWidth) && storedWidth !== 0 ? storedWidth : 240);
 const dragWidth = ref<number | null>(null);
 const explorerWidth = computed(() => clampWidth(dragWidth.value ?? preferredWidth.value));
-let drag: {id: number; x: number; width: number} | null = null;
+let drag: {id: number, x: number, width: number} | null = null;
 
 function updateMaxWidth() {
   maxWidth.value = Math.floor(window.innerWidth / 2);
@@ -59,7 +60,7 @@ function clampWidth(width: number) {
 }
 
 function startResize(event: PointerEvent) {
-  if (event.button !== 0 || drag) return;
+  if (event.button !== 0 || drag !== null) return;
   (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
   drag = {id: event.pointerId, x: event.clientX, width: explorerWidth.value};
 }
@@ -99,12 +100,12 @@ watch(darkTheme, (value) => {
 });
 
 function updateDocumentTitle(suffix?: string): void {
-  window.document.title = (suffix ? `${suffix} - ` : "") + "flatnotes";
+  window.document.title = (suffix !== undefined && suffix !== "" ? `${suffix} - ` : "") + "flatnotes";
 }
 
 function focusSearchInput(): void {
   const input = document.getElementById("search-input") as HTMLInputElement | null;
-  if (input) {
+  if (input !== null) {
     input.focus();
     input.select();
   }
@@ -142,19 +143,19 @@ function route(): void {
   }
 }
 
-const editor = ref<InstanceType<typeof NoteViewerEditor> | null>(null);
+const editor = ref<{flush(): Promise<boolean>, readonly deleting: boolean} | null>(null);
 let navigation = 0;
 let activeURL = location.href;
 
 async function navigate(href: string, event?: Event, pop = false): Promise<void> {
-  if ((event as MouseEvent | undefined)?.ctrlKey) {
+  if ((event as MouseEvent | undefined)?.ctrlKey === true) {
     window.open(href);
     return;
   }
   const id = ++navigation;
-  const saved = !editor.value || await editor.value.flush();
+  const saved = editor.value === null || await editor.value.flush();
   if (id !== navigation) return;
-  if (!saved && (editor.value?.deleting || !window.confirm("Your changes couldn’t be saved. Leave and discard them?"))) {
+  if (!saved && (editor.value?.deleting === true || !window.confirm("Your changes couldn’t be saved. Leave and discard them?"))) {
     if (pop) history.pushState(null, "", activeURL);
     return;
   }
@@ -166,7 +167,7 @@ async function navigate(href: string, event?: Event, pop = false): Promise<void>
 }
 
 function noteDeletedToast(): void {
-  toast("Note deleted ✓", { variant: "success" });
+  toast("Note deleted ✓", {variant: "success"});
 }
 
 function search(term: string) {
@@ -174,7 +175,7 @@ function search(term: string) {
     helpers.setSearchParam(constants.params.searchTerm, term);
     activeURL = location.href;
     searchTerm.value = term;
-  } else if (term) {
+  } else if (term !== "") {
     navigate(`${constants.basePaths.search}?${constants.params.searchTerm}=${encodeURIComponent(term)}`);
   }
 }
@@ -191,7 +192,7 @@ function openSearch(): void {
 
 function unhandledServerErrorToast(error: unknown): void {
   console.log(error);
-  toast("Unknown error communicating with the server. Please try again.", { variant: "danger" });
+  toast("Unknown error communicating with the server. Please try again.", {variant: "danger"});
 }
 
 function toggleTheme(): void {
@@ -223,9 +224,9 @@ Mousetrap.bind("ctrl+k", () => {
 });
 
 const storedDarkTheme = localStorage.getItem("darkTheme");
-if (storedDarkTheme != null) {
+if (storedDarkTheme !== null) {
   darkTheme.value = storedDarkTheme === "true";
-} else if (window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) {
+} else if (typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches) {
   darkTheme.value = true;
 }
 

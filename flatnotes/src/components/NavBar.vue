@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import {computed} from "vue";
-import * as constants from "../constants";
-import {eventBus} from "../eventBus";
+import * as constants from "../constants.js";
+import {eventBus} from "../eventBus.js";
 import Logo from "./Logo.vue";
 import Icon from "../ui/Icon.vue";
-import {vTooltip} from "../ui/tooltip";
+import {vTooltip} from "../ui/tooltip.js";
 
 withDefaults(
   defineProps<{
-    explorerVisible: boolean;
-    showLogo?: boolean;
-    darkTheme?: boolean;
+    explorerVisible: boolean,
+    showLogo?: boolean,
+    darkTheme?: boolean,
   }>(),
   {
     showLogo: true,
@@ -19,8 +19,8 @@ withDefaults(
 );
 
 defineEmits<{
-  toggleExplorer: [];
-  toggleTheme: [];
+  toggleExplorer: [],
+  toggleTheme: [],
 }>();
 
 const azHref = computed(() => {
@@ -32,7 +32,7 @@ const azHref = computed(() => {
 });
 
 function navigate(href: string, event?: Event): void {
-  eventBus.emit("navigate", { href, event });
+  eventBus.emit("navigate", {href, event});
 }
 </script>
 

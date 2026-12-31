@@ -3,10 +3,10 @@ import Icon from "../ui/Icon.vue";
 
 withDefaults(
   defineProps<{
-    showLoader?: boolean;
-    failed?: boolean;
-    failedIcon?: string;
-    failedMessage?: string;
+    showLoader?: boolean,
+    failed?: boolean,
+    failedIcon?: string,
+    failedMessage?: string,
   }>(),
   {
     showLoader: true,
