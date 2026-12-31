@@ -41,7 +41,7 @@ test("editor renders native links and leaves modified clicks to the browser", ()
   globalThis.Node = window.Node;
   const view = new EditorView({
     parent: document.body,
-    doc: "See [book](Dune.md) [Home] www.example.com [unsafe](javascript:alert) [#Getting Started] [My Guide#100% ready]",
+    doc: "See [book](Dune.md) [[Home]] [plain] www.example.com [unsafe](javascript:alert) [[#Getting Started]] [[My Guide#100% ready]]",
     extensions: [markdown({extensions: [GFM]}), noteTitleFacet.of("Books/index"), linkPlugin()],
   });
   try {
@@ -50,12 +50,15 @@ test("editor renders native links and leaves modified clicks to the browser", ()
       "/note/Books/Dune", "/note/Books/Home", "https://www.example.com",
       "/note/Books/index#Getting%20Started", "/note/Books/My%20Guide#100%25%20ready",
     ]);
+    expect(view.dom.textContent).toContain("Home [plain]");
     expect(links[2].getAttribute("target")).toBe("_blank");
     for (const [type, options] of [["click", {metaKey: true}], ["auxclick", {button: 1}], ["contextmenu", {button: 2}]] as const) {
       const event = new window.MouseEvent(type, {bubbles: true, cancelable: true, ...options});
       links[0].dispatchEvent(event);
       expect(event.defaultPrevented).toBe(false);
     }
+    view.dispatch({selection: {anchor: view.state.doc.toString().indexOf("Home")}});
+    expect(view.dom.textContent).toContain("[[Home]] [plain]");
     view.dispatch({selection: {anchor: 6}});
     expect(view.dom.textContent).toContain("[book](Dune.md)");
   } finally {
@@ -75,7 +78,7 @@ test.each([
   globalThis.Node = window.Node;
   const view = new EditorView({
     parent: document.body,
-    doc: `See [${target}] [https://label.example](${target})`,
+    doc: `See [[${target}]] [https://label.example](${target})`,
     extensions: [markdown({extensions: [GFM]}), noteTitleFacet.of("Books/index"), linkPlugin()],
   });
   try {

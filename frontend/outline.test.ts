@@ -48,7 +48,7 @@ test("frontmatter without metadata does not create empty sections", () => {
 });
 
 test("link preview preserves brackets in complete and unfinished YAML", () => {
-  for (const suffix of ["", "\n---\n[link]"]) {
+  for (const suffix of ["", "\n---\n[[link]]"]) {
     const doc = "---\ntags: [a, b, c]\nref: [link]" + suffix;
     const state = EditorState.create({doc, extensions:[markdown(),frontmatterPlugin(),linkPlugin()]});
     const hidden: string[] = [];
@@ -58,6 +58,6 @@ test("link preview preserves brackets in complete and unfinished YAML", () => {
         if (from < to && decoration.point) hidden.push(doc.slice(from,to));
       });
     }
-    expect(hidden).toEqual(suffix === "" ? [] : ["[", "]"]);
+    expect(hidden).toEqual(suffix === "" ? [] : ["[[", "]]"]);
   }
 });

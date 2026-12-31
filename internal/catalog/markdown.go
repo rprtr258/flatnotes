@@ -23,7 +23,7 @@ import (
 var (
 	markdown    = goldmark.New(goldmark.WithExtensions(extension.GFM))
 	tagPattern  = regexp.MustCompile(`(?:^|\s)#([\p{L}\p{M}\p{N}_]+)`)
-	wikiPattern = regexp.MustCompile(`!?\[\[([^\[\]\n]+)\]\]|\[([^\[\]\n]+)\]`)
+	wikiPattern = regexp.MustCompile(`!?\[\[([^\[\]\n]+)\]\]`)
 	incomplete  = regexp.MustCompile(`\[[^\[\]\n]+\]\([^\n)]*$`)
 	delimiter   = regexp.MustCompile(`(?m)^---[ \t]*\r?$`)
 )
@@ -188,15 +188,15 @@ func (s *Snapshot) parse(title string, src []byte, rev string) row {
 				tasks = append(tasks, task)
 			}
 		case *ast.Link:
-			s.addLink(title, line, inlineText(n, src), string(n.Destination), false, false)
+			s.addLink(title, line, inlineText(n, src), string(n.Destination), false)
 		case *ast.Image:
-			s.addLink(title, line, inlineText(n, src), string(n.Destination), true, false)
+			s.addLink(title, line, inlineText(n, src), string(n.Destination), true)
 		case *ast.AutoLink:
 			raw := string(n.URL(src))
 			if n.AutoLinkType == ast.AutoLinkEmail && !strings.HasPrefix(raw, "mailto:") {
 				raw = "mailto:" + raw
 			}
-			s.addLink(title, line, string(n.Label(src)), raw, false, false)
+			s.addLink(title, line, string(n.Label(src)), raw, false)
 		}
 		return ast.WalkContinue, nil
 	})
@@ -210,18 +210,14 @@ func (s *Snapshot) parse(title string, src []byte, rev string) row {
 			if match[0] > 0 && line[match[0]-1] == '\\' {
 				continue
 			}
-			if match[4] >= 0 {
-				raw := string(line[match[4]:match[5]])
-				if strings.TrimSpace(raw) != "" && (match[1] == len(line) || line[match[1]] != '(') {
-					s.addLink(title, i+1, raw, raw, false, false)
-				}
+			raw, label, alias := strings.Cut(string(line[match[2]:match[3]]), "|")
+			if strings.TrimSpace(raw) == "" || (alias && label == "") {
 				continue
 			}
-			raw, label, alias := strings.Cut(string(line[match[2]:match[3]]), "|")
 			if !alias {
 				label = raw
 			}
-			s.addLink(title, i+1, label, raw, line[match[0]] == '!', true)
+			s.addLink(title, i+1, label, raw, line[match[0]] == '!')
 		}
 		if match := incomplete.FindIndex(line); match != nil && (match[0] == 0 || line[match[0]-1] != '\\') {
 			s.AddDiagnostic("warning", "markdown-link", name, i+1, utf8.RuneCount(line[:match[0]])+1, "Possibly unfinished Markdown link", "")

@@ -20,7 +20,7 @@ func write(t *testing.T, dir, path, content string) {
 func TestCatalog(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	write(t, dir, "nested/My note.md", "---\ntitle: custom\ntags: [metadata]\n---\n#work #Work\n- [ ] first #Task\n- [X] second\n\n[one](../Other.md#привет-мир) ![photo](../assets/a%20b.png)\n[[Other]]\n\n```query\nfrom tasks\n```\n\n````markdown\n- [ ] #sample [[missing]]\n```query\nfrom invalid\n```\n````\n\n[ref][photo]\n\n[photo]: ../assets/a%20b.png")
+	write(t, dir, "nested/My note.md", "---\ntitle: custom\ntags: [metadata]\n---\n#work #Work\n- [ ] first #Task\n- [X] second\n\n[one](../Other.md#привет-мир) ![photo](../assets/a%20b.png)\n[[/Other]]\n\n```query\nfrom tasks\n```\n\n````markdown\n- [ ] #sample [[missing]]\n```query\nfrom invalid\n```\n````\n\n[ref][photo]\n\n[photo]: ../assets/a%20b.png")
 	write(t, dir, "assets/a b.png", "file")
 	write(t, dir, "Other.md", "# Привет мир")
 	var c Cache
@@ -108,7 +108,7 @@ func TestExternal(t *testing.T) {
 func TestBracketAnchors(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	write(t, dir, "nested/index.md", "# Getting Started\n\n[#Getting Started] [/My Guide#100% ready] [#Missing] `[#ignored]`")
+	write(t, dir, "nested/index.md", "# Getting Started\n\n[[#Getting Started]] [[/My Guide#100% ready]] [plain] [[#Missing]] `[[#ignored]]`")
 	write(t, dir, "My Guide.md", "# 100% ready")
 	s, err := Scan(dir)
 	require.NoError(t, err)
@@ -126,7 +126,7 @@ func TestBracketAnchors(t *testing.T) {
 func TestLinkPaths(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	write(t, dir, "nested/index.md", "[/root/link] [a](/root/link)\n[dir/link#Intro] [b](dir/link#Intro)\n[https://example.org/path?q=1#top] [c](https://example.org/path?q=1#top)\n[www.example.org] [d](www.example.org)")
+	write(t, dir, "nested/index.md", "[[/root/link]] [a](/root/link)\n[[dir/link#Intro]] [b](dir/link#Intro)\n[[https://example.org/path?q=1#top]] [c](https://example.org/path?q=1#top)\n[[www.example.org]] [d](www.example.org)")
 	write(t, dir, "root/link.md", "# Root")
 	write(t, dir, "nested/dir/link.md", "# Intro")
 	s, err := Scan(dir)

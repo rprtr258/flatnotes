@@ -7,17 +7,14 @@ import (
 	"strings"
 )
 
-func (s *Snapshot) addLink(note string, line int, label, raw string, image, wiki bool) {
+func (s *Snapshot) addLink(note string, line int, label, raw string, image bool) {
 	r := row{"note": note, "line": line, "text": label, "raw": raw, "image": image, "fragment": nil, "broken": nil, "target": raw, "kind": "external"}
 	s.Tables["links"] = append(s.Tables["links"], r)
 	target, fragment, _ := strings.Cut(raw, "#")
-	if !wiki && strings.HasPrefix(strings.ToLower(target), "www.") {
+	if !image && strings.HasPrefix(strings.ToLower(target), "www.") {
 		target = "https://" + target
 	}
 	u, err := url.Parse(target)
-	if wiki && !image {
-		u, err = &url.URL{Path: target}, nil
-	}
 	if err != nil {
 		r["broken"] = true
 		s.AddDiagnostic("warning", "markdown-link", note+".md", line, 1, "Invalid URL", raw)
@@ -43,7 +40,6 @@ func (s *Snapshot) addLink(note string, line int, label, raw string, image, wiki
 		p = strings.TrimPrefix(p, "/attachments/")
 	case strings.HasPrefix(p, "/"):
 		p = strings.TrimPrefix(p, "/")
-	case wiki && !image:
 	default:
 		p = path.Join(path.Dir(note), p)
 	}
@@ -52,7 +48,7 @@ func (s *Snapshot) addLink(note string, line int, label, raw string, image, wiki
 	case strings.HasPrefix(p, ".meta/"):
 		r["kind"] = "system"
 		r["target"] = strings.TrimSuffix(p, ".md")
-	case strings.HasSuffix(p, ".md") || (!image && (wiki || path.Ext(p) == "")):
+	case strings.HasSuffix(p, ".md") || (!image && path.Ext(p) == ""):
 		r["kind"] = "note"
 		r["target"] = strings.TrimSuffix(p, ".md")
 	default:

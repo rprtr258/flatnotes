@@ -7,7 +7,7 @@ import {
   DecorationSet,
 } from "@codemirror/view";
 import {syntaxTree} from "@codemirror/language";
-import {SyntaxNode, SyntaxNodeRef} from "@lezer/common";
+import {SyntaxNodeRef} from "@lezer/common";
 import {eventBus} from "../../eventBus.js";
 import {decoratorStateField, isCursorInRange} from "../util.js";
 
@@ -181,21 +181,6 @@ export function markdownHref(raw: string, title: string): string | null {
   return "/attachments/" + segments.map(encodeURIComponent).join("/") + suffix;
 }
 
-function linkHref(state: EditorState, node: SyntaxNode, range: {textFrom: number, textTo: number}): string | null {
-  const title = state.facet(noteTitleFacet);
-  // GFM can also produce a URL inside the label.
-  for (let child = node.firstChild; child !== null; child = child.nextSibling) {
-    if (child.name === "URL" && child.from > range.textTo) {
-      return markdownHref(state.sliceDoc(child.from, child.to), title);
-    }
-  }
-  const target = state.sliceDoc(range.textFrom, range.textTo);
-  // Legacy double-bracket links start at the notebook root.
-  const wiki = node.from > 0 && state.sliceDoc(node.from - 1, node.from) === "[" &&
-    state.sliceDoc(node.to, node.to + 1) === "]";
-  return markdownHref(target, wiki && !target.startsWith("#") ? "" : title);
-}
-
 // Ensures a bare URL is openable: leaves scheme-bearing URLs (http,
 // mailto, data, ...) and protocol-relative `//host` URLs alone, and
 // prefixes `https://` for schemeless hosts (`www.example.com`).
@@ -278,27 +263,37 @@ export function linkPlugin(): Extension {
           return;
         }
         if (node.name !== "Link") return;
-        if (isCursorInRange(state, node.from, node.to)) return;
         const range = linkTextRange(state, node);
-        if (range === null) return; // autolink or unrecognised shape: leave raw
-        const href = linkHref(state, node.node, range);
+        if (range === null) return;
+        let {from, to} = node;
+        let {textFrom} = range;
+        const {textTo} = range;
+        // A URL inside the label is not the Markdown destination.
+        const url = node.node.getChildren("URL").find(child => child.from > textTo);
+        let target: string;
+        if (url !== undefined) {
+          target = state.sliceDoc(url.from, url.to);
+        } else {
+          // Lezer parses only the inner bracket pair of a wikilink.
+          if (from === 0 || state.sliceDoc(from - 1, from) !== "[" ||
+            state.sliceDoc(to, to + 1) !== "]" || node.node.parent?.name === "Image") return false;
+          from--;
+          to++;
+          const inner = state.sliceDoc(textFrom, textTo);
+          const pipe = inner.indexOf("|");
+          target = pipe < 0 ? inner : inner.slice(0, pipe);
+          if (pipe >= 0) textFrom += pipe + 1;
+          if (target.trim() === "" || textFrom === textTo) return false;
+        }
+        if (isCursorInRange(state, from, to)) return false;
+        const href = markdownHref(target, noteTitle);
         if (href === null) return false;
-        // Hide the leading markup ("[") and trailing markup ("](url)").
-        decorations.push({
-          from: node.from,
-          to: range.textFrom,
-          value: Decoration.replace({}),
-        });
-        decorations.push({
-          from: range.textFrom,
-          to: range.textTo,
-          value: linkMark(href),
-        });
-        decorations.push({
-          from: range.textTo,
-          to: node.to,
-          value: Decoration.replace({}),
-        });
+        decorations.push(
+          {from, to: textFrom, value: Decoration.replace({})},
+          {from: textFrom, to: textTo, value: linkMark(href)},
+          {from: textTo, to, value: Decoration.replace({})},
+        );
+        return false;
       },
     });
     return Decoration.set(
