@@ -29,7 +29,13 @@ export function lineWrapperPlugin(): Extension {
         if (node.from < body) return;
         const cls = CLASS_MAP[node.name];
         if (cls !== undefined) {
-          decorations.push(Decoration.line({class:cls}).range(state.doc.lineAt(node.from).from));
+          const first = state.doc.lineAt(node.from).number;
+          const last = node.name === "FencedCode" ? state.doc.lineAt(node.to).number : first;
+          const decoration = Decoration.line({class:cls});
+          for (let line = first; line <= last; line++) {
+            decorations.push(decoration.range(state.doc.line(line).from));
+          }
+          if (node.name === "FencedCode") return false;
         }
         if (!node.name.startsWith("ATXHeading") || isCursorInRange(state,node.from,node.to)) return;
         const marker = /^#{1,6}[ \t]+/.exec(state.sliceDoc(node.from,node.to));

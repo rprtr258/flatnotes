@@ -10,6 +10,10 @@ body {
   --colour-border: #19192b1c;
   --colour-danger: #b31f39;
   --colour-action: #625bc6;
+  --colour-code-literal: #9b4300;
+  --colour-code-string: #116638;
+  --colour-code-name: #1659ab;
+  --colour-code-type: #00676f;
   color-scheme: light;
 }
 
@@ -25,5 +29,9 @@ body.dark-theme {
   --colour-border: #ffffff16;
   --colour-danger: #ff929d;
   --colour-action: #6761cb;
+  --colour-code-literal: #ffb574;
+  --colour-code-string: #90dca2;
+  --colour-code-name: #89baff;
+  --colour-code-type: #71dbdf;
   color-scheme: dark;
 }
