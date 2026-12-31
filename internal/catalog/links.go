@@ -66,7 +66,7 @@ func (s *Snapshot) resolve(files map[string]row) {
 			continue
 		case "system":
 			switch to {
-			case ".meta/TAGS", ".meta/DOCTOR", ".meta/docs/index", ".meta/docs/QUERY", ".meta/docs/CONFIG", ".meta/CONFIG.resolved":
+			case ".meta/CHEATSHEET", ".meta/TAGS", ".meta/DOCTOR", ".meta/docs/index", ".meta/docs/QUERY", ".meta/docs/CONFIG", ".meta/CONFIG.resolved":
 			default:
 				rule, message = "broken-note", "Unknown system page"
 			}

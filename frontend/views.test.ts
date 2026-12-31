@@ -103,7 +103,7 @@ test("virtual folders use the explorer tree and root CONFIG appears once", async
   root.querySelector<HTMLButtonElement>("[aria-label=\"docs\"]")?.click();
   await Bun.sleep(0);
   expect(Array.from(root.querySelectorAll(".tree-row .label"), el => el.textContent))
-    .toEqual([".meta", "docs", "CONFIG", "QUERY", "CONFIG.resolved", "DOCTOR", "TAGS", "CONFIG"]);
+    .toEqual([".meta", "docs", "CONFIG", "QUERY", "CHEATSHEET", "CONFIG.resolved", "DOCTOR", "TAGS", "CONFIG"]);
   expect(root.querySelectorAll("a[href=\"/note/CONFIG\"]").length).toBe(1);
   expect(root.querySelector("a[href=\"/note/.meta/docs/CONFIG\"]")).not.toBeNull();
 });

@@ -10,6 +10,7 @@ import LoadingIndicator from "./LoadingIndicator.vue";
 import MarkdownEditor from "../editor/MarkdownEditor.vue";
 import Icon from "../ui/Icon.vue";
 import {removeNote, saveNote} from "../notes.js";
+import {cheatsheetTitle} from "../systemNotes.js";
 import {Note} from "../classes.js";
 import api, {ApiError} from "../api.js";
 import {toast} from "../composables/useToast.js";
@@ -28,7 +29,7 @@ const editingTitle = ref(false);
 let previewTimer: number | undefined;
 
 function startTitleEdit() {
-  if (readOnly.value) return;
+  if (isVirtual.value) return;
   editingTitle.value = true;
   nextTick(() => {
     const field = titleField.value;
@@ -67,8 +68,8 @@ const markdownEditor = ref<{
   readonly uploading: boolean,
 } | null>(null);
 
-const readOnly = computed(() => currentNote.value?.title.startsWith(".meta/") ?? false);
-const configMode = computed(() => currentNote.value !== null && titleInput.value.trim() === "CONFIG" && !readOnly.value);
+const isVirtual = computed(() => currentNote.value?.title.startsWith(".meta/") ?? false);
+const configMode = computed(() => currentNote.value !== null && titleInput.value.trim() === "CONFIG" && !isVirtual.value);
 const saving = ref(false);
 const issues = ref<Issue[]>([]);
 const checking = ref(false);
@@ -180,7 +181,7 @@ function dirty(): boolean {
 }
 
 function scheduleSave(): void {
-  if (discarded || deleting || readOnly.value) return;
+  if (discarded || deleting || isVirtual.value) return;
   if (configMode.value || checking.value || issues.value.length > 0) scheduleCheck();
   window.clearTimeout(timer);
   window.onbeforeunload = (event) => {
@@ -235,7 +236,7 @@ async function save(note: Note, title: string, content: string): Promise<boolean
 // to their debounce timer. All callers share the same in-flight request.
 async function flush(leaving = true): Promise<boolean> {
   if (deleting) return false;
-  if (readOnly.value) return true;
+  if (isVirtual.value) return true;
   if (leaving && markdownEditor.value?.uploading === true) await markdownEditor.value.finishUploads();
   if (discarded) return true;
   window.clearTimeout(timer);
@@ -337,7 +338,7 @@ onBeforeUnmount(() => {
       <div class="paper d-flex flex-column flex-grow-1">
         <input ref="titleField" type="text" class="title-input"
           :value="editingTitle ? titleInput : titleInput.slice(titleInput.lastIndexOf('/') + 1)"
-          :readonly="readOnly" placeholder="Untitled" aria-label="Note title"
+          :readonly="isVirtual" placeholder="Untitled" aria-label="Note title"
           @focus="startTitleEdit" @blur="editingTitle = false"
           @keydown.enter.prevent="markdownEditor?.focus()" @input="updateTitle" />
         <Teleport :to="actionsTarget ?? 'body'" :disabled="!actionsTarget">
@@ -348,7 +349,7 @@ onBeforeUnmount(() => {
           <span v-else-if="saving" class="saving" role="status" aria-label="Saving"></span>
           <!-- Delete -->
           <button
-            v-if="!readOnly && currentNote.lastModified != null"
+            v-if="!isVirtual && currentNote.lastModified != null"
             type="button"
             class="bttn remove" title="Delete note" aria-label="Delete note"
             :disabled="saving"
@@ -361,7 +362,7 @@ onBeforeUnmount(() => {
         <div class="note flex-grow-1">
           <MarkdownEditor
             :key="editorKey"
-            :read-only="readOnly"
+            :read-only="isVirtual && currentNote.title !== cheatsheetTitle"
             :config-mode="configMode"
             :issues="configMode ? issues : undefined"
             :initial-value="initialContent"

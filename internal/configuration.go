@@ -17,6 +17,9 @@ import (
 //go:embed config/index.md
 var guide string
 
+//go:embed config/CHEATSHEET.md
+var cheatsheet string
+
 type InvalidConfig struct {
 	Issues []config.Issue `json:"issues"`
 }
@@ -94,6 +97,8 @@ func (app *App) systemNote(title string) (NoteContentResponseModel, error) {
 			"## Defaults\n\n```yaml\n" + string(defaults) + "```\n\n## Schema\n\nThe schema describes accepted keys and values. WildPaper uses it for suggestions in the editor. It is also available as [JSON](/api/config/schema).\n\n```yaml\n" + string(schema) + "```\n"
 	case ".meta/docs/QUERY":
 		content = query.Docs
+	case ".meta/CHEATSHEET":
+		content = cheatsheet
 	case ".meta/CONFIG.resolved":
 		state := app.Configuration()
 		var settings yaml.Node

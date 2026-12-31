@@ -35,6 +35,8 @@ WildPaper rebuilds its search index and parsed Markdown cache from your files. Y
 
 ## Configuration and queries
 
+Try Markdown in [the cheatsheet](internal/config/CHEATSHEET.md) by opening `.meta/CHEATSHEET` in WildPaper. Edits reset when you leave or reload.
+
 Open the `.meta` folder in the note tree or use Ctrl+K. The read-only guide
 at `.meta/docs/index.md` covers folder indexes, links and attachments. WildPaper
 reserves `.meta/` for virtual notes. Keep your own files outside this directory.

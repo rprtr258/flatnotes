@@ -21,11 +21,11 @@ Bun.plugin({
         return {loader: "js", contents: `
           import {h} from "vue";
           export default {
-            props: ["initialValue"], emits: ["change"],
+            props: ["initialValue", "readOnly"], emits: ["change"],
             methods: { getContent() { return this.$el.value } },
             mounted() { this.$el.value = this.initialValue },
             watch: { initialValue(next) { this.$el.value = next } },
-            render() { return h("textarea", { onInput: () => this.$emit("change") }) }
+            render() { return h("textarea", { readonly: this.readOnly, onInput: () => this.$emit("change") }) }
           }`};
       }
       if (!/\/(App|NavBar|Doctor|NoteInspector|TreeExplorer|NoteViewerEditor|SearchResults|RecentlyModified|LoadingIndicator|Icon|Modal)\.vue$/.test(path)) {

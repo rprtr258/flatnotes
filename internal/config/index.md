@@ -24,6 +24,7 @@ Manual links are relative to the note, e.g. `![Map](../assets/map.png)` inside B
 
 ## System
 
+- [Editable cheatsheet](/note/.meta/CHEATSHEET)
 - [Edit CONFIG.md](/note/CONFIG)
 - [Configuration schema](/note/.meta/docs/CONFIG)
 - [Active settings](/note/.meta/CONFIG.resolved)
@@ -31,4 +32,4 @@ Manual links are relative to the note, e.g. `![Map](../assets/map.png)` inside B
 - [Browse tags](/note/.meta/TAGS)
 - [Check notes and attachments](/note/.meta/DOCTOR)
 
-Only CONFIG.md is stored on disk. The .meta/ pages are read-only.
+Only CONFIG.md is stored on disk. The .meta/ pages are read-only except for CHEATSHEET, which resets when reopened.

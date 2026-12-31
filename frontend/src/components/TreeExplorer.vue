@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import {ref, computed, onMounted, onUnmounted, watch, nextTick, ComponentPublicInstance} from "vue";
 import {eventBus} from "../eventBus.js";
-import {systemNotes} from "../systemNotes.js";
+import {cheatsheetTitle, systemNotes} from "../systemNotes.js";
 import Icon from "../ui/Icon.vue";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import api from "../api.js";
@@ -194,7 +194,7 @@ onUnmounted(() => eventBus.off("note-list-changed", getNotes));
           </button>
           <Icon v-if="row.path === '.meta'" name="folder-symlink" />
           <Icon v-else-if="row.hasIndex" name="folder-fill" title="Open index.md" />
-          <Icon v-else-if="!row.isDir && row.path.startsWith('.meta/')" name="file-earmark-lock" />
+          <Icon v-else-if="!row.isDir && row.path !== cheatsheetTitle && row.path.startsWith('.meta/')" name="file-earmark-lock" />
           <Icon v-else :name="row.isDir ? 'folder' : 'file-text'" />
           <span class="label">{{ row.name }}</span>
         </component>

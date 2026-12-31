@@ -11,6 +11,7 @@ import {
 } from "@codemirror/view";
 import {autocompletion} from "@codemirror/autocomplete";
 import {setDiagnostics} from "@codemirror/lint";
+import {cheatsheetTitle} from "../systemNotes.js";
 import {history, defaultKeymap, historyKeymap, toggleComment} from "@codemirror/commands";
 import {searchKeymap} from "@codemirror/search";
 import {
@@ -159,6 +160,7 @@ function handleDrag(event: DragEvent) {
   if (view === null || props.readOnly || event.dataTransfer?.types.includes("Files") !== true) return;
   event.preventDefault();
   event.stopPropagation();
+  if (props.noteTitle === cheatsheetTitle) return;
   event.dataTransfer.dropEffect = "copy";
 
 

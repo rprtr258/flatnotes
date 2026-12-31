@@ -59,7 +59,7 @@ func TestVirtualNotes(t *testing.T) {
 	require.NoError(t, err)
 	defer app.Close()
 	require.Empty(t, app.Notes)
-	for _, name := range []string{".meta/docs/CONFIG", ".meta/docs/index", ".meta/CONFIG.resolved"} {
+	for _, name := range []string{".meta/CHEATSHEET", ".meta/docs/CONFIG", ".meta/docs/index", ".meta/CONFIG.resolved"} {
 		doc, err := app.GetNote(name)
 		require.NoError(t, err)
 		require.NotContains(t, doc.Content, "existing")

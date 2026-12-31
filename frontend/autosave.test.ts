@@ -26,7 +26,7 @@ beforeEach(async () => {
     });
     if (path === "/api/query") return Response.json({groups: [], truncated: false});
     if (path.startsWith("/api/search") || path === "/api/tags") return Response.json([]);
-    if (options?.method === "GET") return note(path.slice(path.lastIndexOf("/") + 1), "original");
+    if (options?.method === "GET") return note(decodeURIComponent(path.slice("/api/notes/".length)), "original");
     if (typeof options?.body !== "string") throw new Error("Expected a JSON body");
     writes.push({path, body: JSON.parse(options.body) as {newContent: string}});
     return pending.promise;
@@ -229,4 +229,24 @@ test("folder index stays virtual until edited and becomes a draft again when cle
   eventBus.emit("navigate", {href:"/"});
   await settle();
   expect(calls.slice(1)).toEqual(["POST /api/notes","DELETE /api/notes/Books%2Findex?revision=abc","POST /api/notes"]);
+});
+
+test("cheatsheet edits stay local and reset on reopening", async () => {
+  const href = "/note/.meta/CHEATSHEET";
+  eventBus.emit("navigate", {href});
+  await settle();
+  expect(textarea().readOnly).toBe(false);
+  expect(document.querySelector<HTMLInputElement>(".title-input")?.readOnly).toBe(true);
+  expect(document.querySelector(".remove")).toBeNull();
+  edit("temporary");
+  await Bun.sleep(1050);
+  expect(textarea().value).toBe("temporary");
+  expect(window.onbeforeunload).toBeNull();
+  eventBus.emit("navigate", {href: "/note/.meta/docs/CONFIG"});
+  await settle();
+  expect(textarea().readOnly).toBe(true);
+  eventBus.emit("navigate", {href});
+  await settle();
+  expect(textarea().value).toBe("original");
+  expect(writes).toHaveLength(0);
 });
