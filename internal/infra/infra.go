@@ -2,11 +2,14 @@ package infra
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/gofiber/contrib/fiberzerolog"
@@ -47,6 +50,46 @@ func noteError(c *fiber.Ctx, err error) error {
 	default:
 		return err
 	}
+}
+
+var unsafeAssetChars = regexp.MustCompile(`[^a-zA-Z0-9._-]+`)
+
+func uploadAsset(c *fiber.Ctx, dir string) error {
+	name := unsafeAssetChars.ReplaceAllString(filepath.Base(c.Query("name")), "_")
+	if name == "" || name == "." || name == ".." || len(name) > 200 {
+		return fiber.ErrBadRequest
+	}
+	body := c.BodyRaw()
+	// Only recognized images get an inline content type. Keep other files
+	// out of the Markdown index and prevent serving active content as HTML.
+	ext := map[string]string{
+		"image/png": ".png", "image/jpeg": ".jpg", "image/gif": ".gif",
+		"image/webp": ".webp", "image/bmp": ".bmp",
+	}[http.DetectContentType(body)]
+	if ext == "" {
+		name += ".download"
+	} else if !strings.EqualFold(filepath.Ext(name), ext) {
+		name += ext
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	if err := root.Mkdir("assets", 0o755); err != nil && !os.IsExist(err) {
+		return err
+	}
+	path := "assets/" + rand.Text() + "-" + name
+	file, err := root.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o644)
+	if err != nil {
+		return err
+	}
+	_, writeErr := file.Write(body)
+	if err := errors.Join(writeErr, file.Close()); err != nil {
+		root.Remove(path)
+		return err
+	}
+	return c.JSON(fiber.Map{"url": "/attachments/" + path, "image": ext != ""})
 }
 
 func setupApp(fapp *fiber.App, cfg config.Config, app *internal.App) {
@@ -189,6 +232,10 @@ func setupApp(fapp *fiber.App, cfg config.Config, app *internal.App) {
 		})
 	}
 
+	fapp.Post("/api/assets", func(c *fiber.Ctx) error {
+		return uploadAsset(c, cfg.DataPath)
+	})
+
 	fapp.Static("/", "./flatnotes/dist")
 	fapp.Static("/static", filepath.Join(cfg.DataPath, "static"))
 
@@ -206,13 +253,21 @@ func setupApp(fapp *fiber.App, cfg config.Config, app *internal.App) {
 			file.Close()
 			return fiber.ErrNotFound
 		}
-		c.Type(strings.TrimPrefix(filepath.Ext(rel), "."))
+		c.Set("X-Content-Type-Options", "nosniff")
+		if strings.HasSuffix(rel, ".download") {
+			_, name, _ := strings.Cut(filepath.Base(rel), "-")
+			c.Attachment(strings.TrimSuffix(name, ".download"))
+			c.Set("Content-Type", "application/octet-stream")
+		} else {
+			c.Type(strings.TrimPrefix(filepath.Ext(rel), "."))
+		}
 		return c.SendStream(file, int(info.Size()))
 	})
 }
 
 func Run(ctx context.Context, cfg config.Config) error {
 	app := fiber.New(fiber.Config{
+		BodyLimit: 25 << 20,
 		ErrorHandler: func(c *fiber.Ctx, err error) error {
 			if e, ok := err.(*fiber.Error); ok {
 				if e.Code == fiber.StatusNotFound && !strings.HasPrefix(c.Path(), "/api/") && !strings.HasPrefix(c.Path(), "/attachments/") {

@@ -23,13 +23,14 @@ Another key design principle is not to take your notes hostage. Your notes are j
 Equally, the only thing flatnotes caches is the search index and that's incrementally synced on every search (and when flatnotes first starts). This means that you're free to add, edit & delete the markdown files outside of flatnotes even whilst flatnotes is running.
 
 ## Features
+* Drop files onto a note to insert Markdown links at the drop position. PNG, JPEG, GIF, WebP and BMP images display inline. Files within the [upload limit](CONFIG.md#file-uploads) are stored in the shared `assets/` directory under `FLATNOTES_PATH`.
 * Advanced search functionality.
 * Note "tagging" functionality.
 * Light/dark themes.
 * Restful API.
 
 ## Getting Started
-This build has no authentication. Anyone with access can read, edit and delete notes. Keep the service on a trusted network or restrict access through a reverse proxy. The notes directory is configured with `FLATNOTES_PATH` (default `/data`).
+This build has no authentication. Anyone with access can upload files and read, edit and delete notes. Keep the service on a trusted network or restrict access through a reverse proxy. The notes directory is configured with `FLATNOTES_PATH` (default `/data`).
 
 ### Using Docker
 ```shell
