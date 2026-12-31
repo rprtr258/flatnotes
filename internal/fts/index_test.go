@@ -1,6 +1,7 @@
 package fts
 
 import (
+	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -24,4 +25,20 @@ func TestIndexDelete(t *testing.T) {
 	require.Len(t, hits, 1)
 	require.Equal(t, "second", hits[0].ID)
 	require.Equal(t, 1.0, hits[0].Score)
+}
+
+func BenchmarkReplace(b *testing.B) {
+	for _, n := range []int{1000, 10000} {
+		b.Run(fmt.Sprint(n), func(b *testing.B) {
+			idx := NewIndex[testDocument]()
+			for i := range n {
+				idx.Add(testDocument{fmt.Sprint(i), fmt.Sprintf("shared unique%d", i)})
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				idx.Delete("0")
+				idx.Add(testDocument{"0", "shared unique0"})
+			}
+		})
+	}
 }

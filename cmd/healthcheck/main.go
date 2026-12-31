@@ -24,6 +24,7 @@ func run(args []string) error {
 		return fmt.Errorf("init app: %w", err)
 	}
 
+	defer app.Close()
 	healthcheck.Run(app)
 	return nil
 }

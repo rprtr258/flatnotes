@@ -145,25 +145,9 @@ func (n Note) save(previous *Note, content *string) (time.Time, error) {
 	return info.ModTime(), nil
 }
 
-func toDocument(note Note) (NoteDocument, error) {
-	content, err := note.GetContent()
-	if err != nil {
-		return NoteDocument{}, fmt.Errorf("get content %q: %w", note.Title, err)
-	}
-
+func document(title, content string, modified time.Time) NoteDocument {
 	_, tags := extractTags(content)
-
-	modtime, err := note.LastModified()
-	if err != nil {
-		return NoteDocument{}, fmt.Errorf("get last modified time %q: %w", note.Title, err)
-	}
-
-	return NoteDocument{
-		Title:   note.Title,
-		Content: content,
-		Tags:    tags,
-		Modtime: modtime,
-	}, nil
+	return NoteDocument{Title: title, Content: content, Tags: tags, Modtime: modified}
 }
 
 func (n Note) LastModified() (time.Time, error) {
