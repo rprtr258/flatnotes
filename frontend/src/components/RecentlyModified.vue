@@ -96,7 +96,7 @@ onMounted(() => {
       </div>
       <div class="file head"><span>Name</span><span>Folder</span><span>Tags</span><span>Modified</span></div>
       <a v-for="note in sorted" :key="note.title" class="file" :href="note.href" @click.prevent="openNote(note.href, $event)">
-        <span>{{ note.name }}</span><span>{{ note.folder }}</span>
+        <span>{{ note.name }}</span><span>/{{ note.folder }}</span>
         <span><span v-for="tag in note.tags" :key="tag" class="tag me-1">#{{ tag }}</span></span>
         <time>{{ note.lastModifiedAsString }}</time>
       </a>

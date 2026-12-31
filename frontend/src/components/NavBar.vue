@@ -10,8 +10,9 @@ const props = defineProps<{
   page: string,
   explorerVisible: boolean,
   inspectorVisible: boolean,
+  darkTheme: boolean,
 }>();
-defineEmits<{toggleExplorer: [], toggleInspector: []}>();
+defineEmits<{toggleExplorer: [], toggleInspector: [], toggleTheme: []}>();
 
 const crumbs = computed(() => {
   const parts = props.title?.split("/") ?? [];
@@ -58,6 +59,9 @@ function navigate(href: string, event: Event) {
     <a class="bttn create" :href="createHref" aria-label="New note" title="New note" @click.prevent="navigate(createHref, $event)">
       <Icon name="plus-lg" /><span class="d-none d-md-inline">New note</span>
     </a>
+    <button id="theme-button" class="bttn" title="Toggle theme" aria-label="Toggle theme" @click="$emit('toggleTheme')">
+      <Icon :name="darkTheme ? 'sun' : 'moon'" />
+    </button>
     <button v-if="page === 'New note' || (title && title !== '.meta/DOCTOR')" class="bttn inspector-toggle"
       aria-label="Toggle note information" title="Toggle note information" :aria-expanded="inspectorVisible"
       @click="$emit('toggleInspector')">

@@ -357,7 +357,7 @@ onUnmounted(() => {
     </Modal>
     <OpenModal v-if="openModalOpen" v-model="openModalOpen" />
 
-    <NavBar :page="page" :title="noteTitle" :explorer-visible="showExplorer" :inspector-visible="showInspector"
+    <NavBar :dark-theme="darkTheme" @toggle-theme="toggleTheme" :page="page" :title="noteTitle" :explorer-visible="showExplorer" :inspector-visible="showInspector"
       @toggle-explorer="toggleExplorer" @toggle-inspector="toggleInspector">
       <div ref="actionsTarget" class="d-flex align-items-center gap-1"></div>
     </NavBar>
@@ -368,18 +368,13 @@ onUnmounted(() => {
         :style="{width: explorerWidth + 'px'}" aria-label="Explorer">
         <nav class="shortcuts">
           <a class="bttn" href="/" @click.prevent="navigate('/', $event)"><Icon name="house" /> Home</a>
+          <a class="bttn" :href="azHref" title="All notes" @click.prevent="navigate(azHref, $event)"><Icon name="sort-alpha-down" /> A–Z</a>
+          <a class="bttn" href="/todos" @click.prevent="navigate('/todos', $event)"><Icon name="check2-square" /> Todos</a>
           <a class="bttn" href="/search" @click.prevent="navigate('/search', $event)"><Icon name="search" /> Search</a>
           <button class="bttn" @click="openFiles"><SearchIcon file /> Open file <kbd>Ctrl K</kbd></button>
           <button class="bttn" @click="textSearch"><SearchIcon /> Search text <kbd>Ctrl /</kbd></button>
         </nav>
         <TreeExplorer :active-title="noteTitle" />
-        <div class="utilities">
-          <a class="bttn" :href="azHref" title="All notes" @click.prevent="navigate(azHref, $event)">A–Z</a>
-          <a class="bttn" href="/todos" @click.prevent="navigate('/todos', $event)"><Icon name="check2-square" /> Todos</a>
-          <button id="theme-button" class="bttn" title="Toggle theme" aria-label="Toggle theme" @click="toggleTheme">
-            <Icon :name="darkTheme ? 'sun' : 'moon'" />
-          </button>
-        </div>
         <div
           class="resize-handle"
           role="separator"
@@ -478,14 +473,6 @@ onUnmounted(() => {
   margin-bottom: 9px;
   .bttn { width:100%; display:flex; align-items:center; gap:8px; padding:5px 8px; font-size:13px; }
   kbd { margin-left:auto; }
-}
-.utilities {
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  padding:5px 0;
-  border-top:1px solid var(--colour-border);
-  font-size:13px;
 }
 .page, .todos-view { padding:14px 18px; overflow:auto; }
 .page-title {
