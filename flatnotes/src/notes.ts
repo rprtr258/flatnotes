@@ -12,7 +12,7 @@ export async function saveNote(previousTitle: string | null, title: string, cont
   return saved;
 }
 
-export async function removeNote(title: string): Promise<void> {
-  await api<void>(`/api/notes/${encodeURIComponent(title)}`, {method: "DELETE"});
+export async function removeNote(title: string, revision?: string): Promise<void> {
+  await api<void>(`/api/notes/${encodeURIComponent(title)}`, {method: "DELETE", params: revision !== undefined && revision !== "" ? {revision} : undefined});
   eventBus.emit("note-list-changed");
 }

@@ -37,6 +37,8 @@ func TestNoteAPI(t *testing.T) {
 		{"PATCH", "/api/notes/A", `{"newTitle":".."}`, 400, ""},
 		{"PATCH", "/api/notes/missing", `{"newContent":"oops"}`, 404, ""},
 		{"GET", "/api/notes/A", "", 200, "second"},
+		{"DELETE", "/api/notes/A?revision=stale", "", 412, ""},
+		{"GET", "/api/notes/A", "", 200, "second"},
 		{"DELETE", "/api/notes/A", "", 200, ""},
 		{"DELETE", "/api/notes/A", "", 404, ""},
 		{"GET", "/attachments/image.png", "", 200, "image"},

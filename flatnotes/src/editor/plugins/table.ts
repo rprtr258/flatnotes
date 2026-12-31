@@ -19,7 +19,9 @@ class TableWidget extends WidgetType {
   toDOM(): HTMLElement {
     const lines = this.source.split("\n");
     const parseRow = (line: string): string[] => {
-      const cells = line.split("|").map((c) => c.trim());
+      const cells = line.split(/(?<!\\)\|/).map(c =>
+        c.trim().replace(/\\\|/g, "|").replace(/^`([^`]+)`$/, "$1"),
+      );
       if (cells.length > 0 && cells[0] === "") cells.shift();
       if (cells.length > 0 && cells[cells.length - 1] === "") cells.pop();
       return cells;

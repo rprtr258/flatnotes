@@ -189,7 +189,10 @@ func setupApp(fapp *fiber.App, cfg config.Config, app *internal.App) {
 			return fiber.NewError(fiber.StatusBadRequest, fmt.Errorf("invalid title: %w", err).Error())
 		}
 
-		if err := app.DeleteNote(title); err != nil {
+		if err := app.DeleteNoteIfCurrent(title, c.Query("revision")); err != nil {
+			if errors.Is(err, internal.ErrNoteChanged) {
+				return fiber.ErrPreconditionFailed
+			}
 			return noteError(c, err)
 		}
 

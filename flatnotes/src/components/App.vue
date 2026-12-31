@@ -32,7 +32,6 @@ const views = {
 
 const currentView = ref<number>(views.home);
 const noteTitle = ref<string | null>(null);
-const openFolder = ref(false);
 const searchTerm = ref<string | null>(null);
 const darkTheme = ref(false);
 const pageResults = ref<InstanceType<typeof SearchResults> | null>(null);
@@ -113,10 +112,11 @@ function focusSearchInput(): void {
 }
 
 function route(): void {
+  noteTitle.value = null;
+  searchTerm.value = null;
   const path = window.location.pathname.split("/");
   const basePath = `/${path[1]}`;
   searchModalOpen.value = false;
-  openFolder.value = false;
 
   if (basePath === constants.basePaths.home) {
     const home = configuration.value?.settings.ui.home;
@@ -143,17 +143,12 @@ function route(): void {
     currentView.value = views.note;
   } else if (basePath === constants.basePaths.note) {
     noteTitle.value = decodeURIComponent(path.slice(2).join("/"));
-    if (location.search === "?folder" && noteTitle.value.endsWith("/index")) {
-      openFolder.value = true;
-      history.replaceState(null, "", location.pathname);
-      activeURL = location.href;
-    }
     updateDocumentTitle(noteTitle.value);
     currentView.value = views.note;
   }
 }
 
-const editor = ref<{flush(): Promise<boolean>, readonly deleting: boolean} | null>(null);
+const editor = ref<{flush(): Promise<boolean>, readonly deleting: boolean, jumpToLocation(): void} | null>(null);
 let navigation = 0;
 let activeURL = location.href;
 
@@ -171,9 +166,9 @@ async function navigate(href: string, event?: Event, pop = false): Promise<void>
   }
   if (!pop) history.pushState(null, "", href);
   activeURL = location.href;
-  noteTitle.value = null;
-  searchTerm.value = null;
+  const previousTitle = noteTitle.value;
   route();
+  if (previousTitle !== null && previousTitle !== "" && previousTitle === noteTitle.value) editor.value?.jumpToLocation();
 }
 
 function noteDeletedToast(): void {
@@ -369,7 +364,6 @@ onUnmounted(() => {
           v-if="currentView === views.note"
           class="flex-grow-1"
           :title-to-load="noteTitle"
-          :open-folder="openFolder"
           @note-deleted="noteDeletedToast"
         ></NoteViewerEditor>
       </div>

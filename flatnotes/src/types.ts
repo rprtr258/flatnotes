@@ -4,6 +4,7 @@ type NoteResponse = {
 };
 
 export type NoteContentResponseModel = NoteResponse & {
+  revision?: string,
   content: string,
 };
 

@@ -15,7 +15,7 @@ import {toast} from "../composables/useToast.js";
 import {msgBoxConfirm} from "../composables/useModal.js";
 import {NoteContentResponseModel} from "../types.js";
 
-const props = defineProps<{ titleToLoad?: string | null, openFolder?: boolean }>();
+const props = defineProps<{ titleToLoad?: string | null }>();
 const emit = defineEmits<{ "note-deleted": [] }>();
 
 const currentNote = ref<Note | null>(null);
@@ -27,6 +27,7 @@ const noteLoadFailedIcon = ref<string | null>(null);
 const noteLoadFailedMessage = ref("Failed to load Note");
 const markdownEditor = ref<{
   getContent(): string,
+  jumpToLocation(): void,
   handleDrag(event: DragEvent): void,
   finishUploads(): Promise<void>,
   readonly uploading: boolean,
@@ -80,26 +81,15 @@ let inFlight: Promise<boolean> | null = null;
 let discarded = false;
 let deleting = false;
 
-async function loadNote(title: string, stale: () => boolean): Promise<NoteContentResponseModel> {
-  const path = `/api/notes/${encodeURIComponent(title)}`;
-  try {
-    return await api<NoteContentResponseModel>(path);
-  } catch (error) {
-    if (stale() || !props.openFolder || !(error instanceof ApiError && error.status === 404)) throw error;
-  }
-  try {
-    return await saveNote(null, title, "");
-  } catch (error) {
-    // Another tab may have created the index since the initial lookup.
-    if (!(error instanceof ApiError && error.status === 409)) throw error;
-    return api<NoteContentResponseModel>(path);
-  }
+function folderIndex(title: string) {
+  return title.endsWith("/index") && !title.startsWith(".meta/");
 }
 
-watch(() => [props.titleToLoad, props.openFolder] as const, async ([title], _, onCleanup) => {
+let revision: string | undefined;
+watch(() => props.titleToLoad, async (title, _, onCleanup) => {
   if (currentNote.value !== null && title === currentNote.value.title) return;
-  const request = {stale: false};
-  onCleanup(() => { request.stale = true; });
+  const load = {stale: false};
+  onCleanup(() => { load.stale = true; });
   currentNote.value = null;
   window.clearTimeout(checkTimer);
   window.clearTimeout(timer);
@@ -112,18 +102,20 @@ watch(() => [props.titleToLoad, props.openFolder] as const, async ([title], _, o
   noteLoadFailed.value = false;
   discarded = false;
   try {
-    const data = title !== null && title !== undefined && title !== "" ? await loadNote(title, () => request.stale).catch(error => {
-      if (title === "CONFIG" && error instanceof ApiError && error.status === 404) return new Note("CONFIG",null,configDraft);
+    const data = title !== undefined && title !== null && title !== "" ? await api<NoteContentResponseModel>("/api/notes/" + encodeURIComponent(title)).catch(error => {
+      if (error instanceof ApiError && error.status === 404 && (title === "CONFIG" || folderIndex(title))) return null;
       throw error;
     }) : null;
-    if (request.stale) return;
-    currentNote.value = data !== null ? new Note(data.title, data.lastModified, data.content) : new Note();
+    if (load.stale) return;
+    revision = data?.revision;
+    currentNote.value = data !== null ? new Note(data.title, data.lastModified, data.content)
+      : new Note(title ?? "", null, title === "CONFIG" ? configDraft : "");
     titleInput.value = currentNote.value.title;
     initialContent.value = currentNote.value.content ?? "";
     editorKey.value++;
     if (configMode.value) scheduleCheck(initialContent.value);
   } catch (error) {
-    if (request.stale) return;
+    if (load.stale) return;
     noteLoadFailed.value = true;
     if (error instanceof ApiError && error.status === 404) {
       noteLoadFailedIcon.value = "file-earmark-x";
@@ -157,10 +149,20 @@ function scheduleSave(): void {
 async function save(note: Note, title: string, content: string): Promise<boolean> {
   try {
     if (title === "CONFIG" && !await checkConfig(content)) return false;
+    if (folderIndex(title) && title === note.title && content.trim() === "") {
+      if (note.lastModified !== null) {
+        await removeNote(title, revision);
+        window.dispatchEvent(new window.Event("flatnotes:saved"));
+      }
+      revision = undefined;
+      currentNote.value = new Note(title, null, content);
+      return true;
+    }
     const response = await saveNote(note.lastModified === null ? null : note.title, title, content);
     window.dispatchEvent(new window.Event("flatnotes:saved"));
     if (title === "CONFIG" || note.title === "CONFIG") void refreshConfig();
     // Only advance the saved snapshot. The user may still be typing.
+    revision = response.revision;
     currentNote.value = new Note(response.title, response.lastModified, response.content);
     if (titleInput.value.trim() === title) titleInput.value = response.title;
     if (note.title !== response.title || note.lastModified === null) {
@@ -171,6 +173,8 @@ async function save(note: Note, title: string, content: string): Promise<boolean
   } catch (error) {
     if (error instanceof ApiError && error.status === 422) {
       if (content === markdownEditor.value?.getContent()) issues.value = (error.body as {issues:Issue[]}).issues;
+    } else if (error instanceof ApiError && error.status === 412) {
+      toast("The folder note changed on disk. Reload before clearing it.", {variant:"danger"});
     } else if (error instanceof ApiError && error.status === 409) {
       toast("A note with this title already exists. Please choose another title.", {variant: "danger"});
     } else if (error instanceof ApiError && error.status === 400) {
@@ -218,7 +222,7 @@ function handleShortcut(event: KeyboardEvent) {
   }
 }
 window.addEventListener("keydown", handleShortcut);
-defineExpose({flush, get deleting() { return deleting; }});
+defineExpose({flush, jumpToLocation: () => markdownEditor.value?.jumpToLocation(), get deleting() { return deleting; }});
 
 function closeNote(): void {
   discarded = true;
