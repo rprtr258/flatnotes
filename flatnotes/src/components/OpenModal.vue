@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import {ref} from "vue";
+import {computed, ref} from "vue";
 import Modal from "../ui/Modal.vue";
 import Icon from "../ui/Icon.vue";
 import SearchInput from "./SearchInput.vue";
 import {useNoteSearch, useResultSelection} from "../composables/useNoteSearch.js";
-import {SearchResult} from "../classes.js";
+import {Note} from "../classes.js";
+import {systemNotes} from "../systemNotes.js";
 import {eventBus} from "../eventBus.js";
 
 const props = defineProps<{ modelValue: boolean }>();
@@ -14,10 +15,17 @@ const emit = defineEmits<{
 }>();
 
 const term = ref("");
-const {results, failed} = useNoteSearch(() => term.value, 50);
+const {results: matches, failed} = useNoteSearch(() => term.value, 50);
+const results = computed(() => {
+  const filter = term.value.toLowerCase().trim().replace(/\.md$/, "");
+  const shortcuts = systemNotes.filter(note => note.title.toLowerCase().includes(filter));
+  const ordinary = (matches.value ?? []).filter(match => !shortcuts.some(s => s.title === match.title));
+  if (matches.value === null && shortcuts.length === 0) return null;
+  return filter !== "" ? [...shortcuts, ...ordinary] : [...ordinary, ...shortcuts];
+});
 const {selected, select, move, openSelected} = useResultSelection(results, openNote);
 
-function openNote(note: SearchResult) {
+function openNote(note: Note) {
   eventBus.emit("navigate", {href: note.href});
   emit("update:modelValue", false);
 }

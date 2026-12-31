@@ -77,15 +77,44 @@ test("explorer reflects creates, moves and deletes even when an older search fin
   const labels = () => Array.from(root.querySelectorAll(".tree-row .label"), el => el.textContent);
   await saveNote(null, "A", "");
   await Bun.sleep(0);
-  expect(labels()).toEqual(["A"]);
+  expect(labels()).toEqual([".meta", "A", "CONFIG"]);
   activeTitle.value = "folder/B";
   await saveNote("A", "folder/B", "");
   await Bun.sleep(0);
-  expect(labels()).toEqual(["folder", "B"]);
+  expect(labels()).toEqual([".meta", "folder", "B", "CONFIG"]);
   await removeNote("folder/B");
   await Bun.sleep(0);
-  expect(labels()).toEqual([]);
+  expect(labels()).toEqual([".meta", "CONFIG"]);
   initial.resolve(Response.json([{title: "old"}]));
   await Bun.sleep(0);
-  expect(root.textContent).toContain("No notes");
+  expect(labels()).toEqual([".meta", "CONFIG"]);
+});
+
+test("virtual folders use the explorer tree and root CONFIG appears once", async () => {
+  mockFetch(async () => Response.json([{title: "CONFIG"}]));
+  const root = document.createElement("div");
+  app = createApp(TreeExplorer, {activeTitle: null});
+  app.mount(root);
+  await Bun.sleep(0);
+  root.querySelector<HTMLElement>(".tree-row.dir")?.click();
+  await Bun.sleep(0);
+  root.querySelector<HTMLButtonElement>("[aria-label=\"docs\"]")?.click();
+  await Bun.sleep(0);
+  expect(Array.from(root.querySelectorAll(".tree-row .label"), el => el.textContent))
+    .toEqual([".meta", "docs", "CONFIG", "QUERY", "CONFIG.resolved", "DOCTOR", "CONFIG"]);
+  expect(root.querySelectorAll("a[href=\"/note/CONFIG\"]").length).toBe(1);
+  expect(root.querySelector("a[href=\"/note/.meta/docs/CONFIG\"]")).not.toBeNull();
+});
+
+test("only folders with a physical or virtual index use a filled folder icon", async () => {
+  mockFetch(async () => Response.json([{title: "Books/index"}, {title: "Work/Task"}]));
+  const root = document.createElement("div");
+  app = createApp(TreeExplorer, {activeTitle: ".meta/docs/index"});
+  app.mount(root);
+  await Bun.sleep(0);
+  const icon = (folder: string) => root.querySelector(`button[aria-label="${folder}"] + i`)?.className;
+  expect(icon("Books")).toBe("bi bi-folder-fill");
+  expect(icon("docs")).toBe("bi bi-folder-fill");
+  expect(icon("Work")).toBe("bi bi-folder");
+  expect(icon(".meta")).toBe("bi bi-folder-symlink");
 });

@@ -173,12 +173,10 @@ test("confirming deletion removes the open note from the explorer", async () => 
   });
   eventBus.emit("note-list-changed");
   await settle();
-  expect(document.querySelector(".tree-row .label")?.textContent).toBe("A");
-  const button = Array.from(document.querySelectorAll("button")).find(el => el.textContent.trim() === "Delete");
-  if (button === undefined) throw new Error("Missing Delete button");
-  button.click();
+  expect(document.querySelector("a[href=\"/note/A\"] .label")?.textContent).toBe("A");
+  Array.from(document.querySelectorAll("button")).find(el => el.textContent.trim() === "Delete")?.click();
   resolveConfirm(true);
   await settle();
   expect(deleted).toBe(true);
-  expect(document.querySelector(".tree-row")).toBeNull();
+  expect(document.querySelector("a[href=\"/note/A\"]")).toBeNull();
 });
