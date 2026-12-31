@@ -121,6 +121,11 @@ function navigate(href: string, event?: Event): void {
   transform: none;
 }
 
+#search-button.fn-tooltip-visible::after {
+  left: auto;
+  right: 0;
+  transform: none;
+}
 
 // Use visibility hidden instead of v-show to maintain consistent height
 .invisible {
