@@ -22,7 +22,7 @@ const CLASS_MAP: Record<string, string> = {
 
 // Returns a line decoration for a block node, or undefined when the node has
 // no associated line class. Intended for use inside syntaxTree(state).iterate.
-export function lineWrapper(
+function lineWrapper(
   classes: Record<string, string>,
 ): (node: SyntaxNodeRef) => void | { from: number; to: number; decoration: Decoration } {
   return (node) => {

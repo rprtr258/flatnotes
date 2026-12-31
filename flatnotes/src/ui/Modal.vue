@@ -33,19 +33,18 @@ const dialogEl = ref<HTMLElement | null>(null);
 
 watch(
   () => props.modelValue,
-  async (open) => {
-    if (open) {
-      document.body.classList.add("modal-open");
-      await nextTick();
-      // focus the first focusable element (e.g. an input), else the dialog for keyboard escape
+  (open, _, onCleanup) => {
+    if (!open) return;
+    document.body.classList.add("modal-open");
+    onCleanup(() => document.body.classList.remove("modal-open"));
+    nextTick(() => {
       const focusable = dialogEl.value?.querySelector<HTMLElement>(
-        "input, button, textarea, select, [tabindex]:not([tabindex=\"-1\"])",
+        'input, button, textarea, select, [tabindex]:not([tabindex="-1"])',
       );
       (focusable ?? dialogEl.value)?.focus();
-    } else {
-      document.body.classList.remove("modal-open");
-    }
+    });
   },
+  { immediate: true },
 );
 
 function close(): void {

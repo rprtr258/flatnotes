@@ -19,15 +19,6 @@ export function getSearchParamBool(paramName: string, defaultValue: boolean | nu
   }
 }
 
-export function getSearchParamInt(paramName: string, defaultValue: number | null = null): number | null {
-  const paramValue = getSearchParam(paramName);
-  if (paramValue == null) {
-    return defaultValue;
-  }
-  const paramValueInt = parseInt(paramValue, 10);
-  return !isNaN(paramValueInt) ? paramValueInt : defaultValue;
-}
-
 export function setSearchParam(paramName: string, value: string): void {
   const url = new URL(window.location.href);
   const urlSearchParams = new URLSearchParams(url.search);

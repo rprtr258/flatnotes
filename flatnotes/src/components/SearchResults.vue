@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {ref, computed, watch, onMounted} from "vue";
+import {ref, computed, watch} from "vue";
 import * as constants from "../constants";
 import * as helpers from "../helpers";
 import {eventBus} from "../eventBus";
@@ -17,18 +17,15 @@ const searchFailed = ref(false);
 const searchFailedMessage = ref("Failed to load Search Results");
 const searchFailedIcon = ref<string | null>(null);
 const searchResults = ref<SearchResult[] | null>(null);
-const searchResultsIncludeHighlights = ref(false);
-const sortBy = ref(0);
+const searchResultsIncludeHighlights = computed(() => searchResults.value?.some(result => result.includesHighlights));
+const sortBy = ref<constants.SearchSortOption>(constants.searchSortOptions.score);
 const showHighlights = ref(true);
-
-// The original referenced an undefined `sortOptions` (the Order select rendered
-// empty). Populated here with the three sort options so the control works as
-// clearly intended.
-const sortOptions = [
-  constants.searchSortOptions.score,
-  constants.searchSortOptions.title,
-  constants.searchSortOptions.lastModified,
-];
+const sortOptions = Object.values(constants.searchSortOptions);
+const sortLabels: Record<constants.SearchSortOption, string> = {
+  [constants.searchSortOptions.score]: "Score",
+  [constants.searchSortOptions.title]: "Title",
+  [constants.searchSortOptions.lastModified]: "Last Modified",
+};
 
 type ResultGroup = {
   name: string,
@@ -49,11 +46,6 @@ const resultsGrouped = computed<ResultGroup[]>(() => {
   }
 });
 
-watch(
-  () => props.searchTerm,
-  () => init(),
-);
-
 watch(sortBy, (value) => {
   helpers.setSearchParam(constants.params.sortBy, String(value));
 });
@@ -62,35 +54,37 @@ watch(showHighlights, (value) => {
   helpers.setSearchParam(constants.params.showHighlights, String(value));
 });
 
-function getSearchResults(): void {
-  searchFailed.value = false;
-  searchResultsIncludeHighlights.value = false;
-  api<SearchResultModel[]>("/api/search", {
-    params: {
-      term: props.searchTerm ?? "",
-    },
-  })
-    .then((response) => {
-      searchResults.value = [];
-      if (response.length === 0) {
+watch(
+  () => props.searchTerm,
+  async (term, _, onCleanup) => {
+    let stale = false;
+    onCleanup(() => { stale = true; });
+
+    const sort = helpers.getSearchParam(constants.params.sortBy);
+    sortBy.value = sortOptions.find(option => String(option) === sort) ?? constants.searchSortOptions.score;
+    showHighlights.value = helpers.getSearchParamBool(constants.params.showHighlights) ?? true;
+    searchResults.value = null;
+    searchFailed.value = false;
+    searchFailedIcon.value = null;
+    searchFailedMessage.value = "Failed to load Search Results";
+
+    try {
+      const response = await api<SearchResultModel[]>("/api/search", { params: { term: term ?? "" } });
+      if (stale) return;
+      searchResults.value = response.map(item => new SearchResult(item));
+      if (!response.length) {
         searchFailedIcon.value = "search";
         searchFailedMessage.value = "No Results";
         searchFailed.value = true;
-      } else {
-        response.forEach((responseItem) => {
-          const searchResult = new SearchResult(responseItem);
-          searchResults.value!.push(searchResult);
-          if (searchResultsIncludeHighlights.value === false && searchResult.includesHighlights) {
-            searchResultsIncludeHighlights.value = true;
-          }
-        });
       }
-    })
-    .catch((error) => {
+    } catch (error) {
+      if (stale) return;
       searchFailed.value = true;
       eventBus.emit("unhandled-server-error", { error });
-    });
-}
+    }
+  },
+  { immediate: true },
+);
 
 function resultsByScore(): ResultGroup[] {
   return [
@@ -105,7 +99,7 @@ function resultsByLastModified(): ResultGroup[] {
   return [
     {
       name: "_",
-      searchResults: searchResults.value!.sort(
+      searchResults: [...searchResults.value!].sort(
         (a, b) => (b.lastModified ?? 0) - (a.lastModified ?? 0),
       ),
     },
@@ -146,23 +140,6 @@ function openNote(href: string, event?: Event): void {
   eventBus.emit("navigate", { href, event });
 }
 
-const sortOptionStrings: Record<number, string> = {
-  0: "Score",
-  1: "Title",
-  2: "Last Modified",
-};
-
-function sortOptionToString(sortOption: number): string {
-  return sortOptionStrings[sortOption];
-}
-
-function init(): void {
-  sortBy.value = helpers.getSearchParamInt(constants.params.sortBy, 0) ?? 0;
-  showHighlights.value = helpers.getSearchParamBool(constants.params.showHighlights, true) ?? true;
-  getSearchResults();
-}
-
-onMounted(init);
 </script>
 
 <template>
@@ -186,7 +163,7 @@ onMounted(init);
       <div class="mb-3">
         <select v-model="sortBy" class="bttn sort-select">
           <option v-for="option in sortOptions" :key="option" :value="option" class="p-0">
-            Order: {{ sortOptionToString(option) }}
+            Order: {{ sortLabels[option] }}
           </option>
         </select>
 

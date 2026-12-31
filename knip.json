@@ -1,0 +1,4 @@
+{
+  "entry": ["flatnotes/src/main.ts", "flatnotes/*.test.ts"],
+  "project": ["flatnotes/**/*.{ts,vue,scss,sass}"]
+}
