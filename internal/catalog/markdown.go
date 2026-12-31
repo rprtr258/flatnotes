@@ -23,7 +23,7 @@ import (
 var (
 	markdown    = goldmark.New(goldmark.WithExtensions(extension.GFM))
 	tagPattern  = regexp.MustCompile(`(?:^|\s)#([\p{L}\p{M}\p{N}_]+)`)
-	wikiPattern = regexp.MustCompile(`!?\[\[([^\[\]\n]+)\]\]|\[([^\[\]\n#]*#[^\[\]\n]+)\]`)
+	wikiPattern = regexp.MustCompile(`!?\[\[([^\[\]\n]+)\]\]|\[([^\[\]\n]+)\]`)
 	incomplete  = regexp.MustCompile(`\[[^\[\]\n]+\]\([^\n)]*$`)
 	delimiter   = regexp.MustCompile(`(?m)^---[ \t]*\r?$`)
 )
@@ -212,7 +212,9 @@ func (s *Snapshot) parse(title string, src []byte, rev string) row {
 			}
 			if match[4] >= 0 {
 				raw := string(line[match[4]:match[5]])
-				s.addLink(title, i+1, raw, raw, false, true)
+				if strings.TrimSpace(raw) != "" && (match[1] == len(line) || line[match[1]] != '(') {
+					s.addLink(title, i+1, raw, raw, false, false)
+				}
 				continue
 			}
 			raw, label, alias := strings.Cut(string(line[match[2]:match[3]]), "|")

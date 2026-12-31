@@ -108,7 +108,7 @@ func TestExternal(t *testing.T) {
 func TestBracketAnchors(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	write(t, dir, "nested/index.md", "# Getting Started\n\n[#Getting Started] [My Guide#100% ready] [#Missing] `[#ignored]`")
+	write(t, dir, "nested/index.md", "# Getting Started\n\n[#Getting Started] [/My Guide#100% ready] [#Missing] `[#ignored]`")
 	write(t, dir, "My Guide.md", "# 100% ready")
 	s, err := Scan(dir)
 	require.NoError(t, err)
@@ -121,4 +121,22 @@ func TestBracketAnchors(t *testing.T) {
 	require.Equal(t, false, links[1]["broken"])
 	require.Equal(t, true, links[2]["broken"])
 	require.Contains(t, s.Doctor(), "broken-anchor")
+}
+
+func TestLinkPaths(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, "nested/index.md", "[/root/link] [a](/root/link)\n[dir/link#Intro] [b](dir/link#Intro)\n[https://example.org/path?q=1#top] [c](https://example.org/path?q=1#top)\n[www.example.org] [d](www.example.org)")
+	write(t, dir, "root/link.md", "# Root")
+	write(t, dir, "nested/dir/link.md", "# Intro")
+	s, err := Scan(dir)
+	require.NoError(t, err)
+	links := s.Tables["links"]
+	require.Len(t, links, 8, "%v", links)
+	for i, target := range []string{"root/link", "nested/dir/link", "https://example.org/path?q=1", "https://www.example.org"} {
+		for _, link := range links[2*i : 2*i+2] {
+			require.Equal(t, target, link["target"])
+			require.NotEqual(t, true, link["broken"])
+		}
+	}
 }

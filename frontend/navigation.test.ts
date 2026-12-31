@@ -47,8 +47,8 @@ test("editor renders native links and leaves modified clicks to the browser", ()
   try {
     const links = view.dom.querySelectorAll("a.sb-link");
     expect(Array.from(links, a => a.getAttribute("href"))).toEqual([
-      "/note/Books/Dune", "/note/Home", "https://www.example.com",
-      "/note/Books/index#Getting%20Started", "/note/My%20Guide#100%25%20ready",
+      "/note/Books/Dune", "/note/Books/Home", "https://www.example.com",
+      "/note/Books/index#Getting%20Started", "/note/Books/My%20Guide#100%25%20ready",
     ]);
     expect(links[2].getAttribute("target")).toBe("_blank");
     for (const [type, options] of [["click", {metaKey: true}], ["auxclick", {button: 1}], ["contextmenu", {button: 2}]] as const) {
@@ -58,6 +58,28 @@ test("editor renders native links and leaves modified clicks to the browser", ()
     }
     view.dispatch({selection: {anchor: 6}});
     expect(view.dom.textContent).toContain("[book](Dune.md)");
+  } finally {
+    view.destroy();
+  }
+});
+
+test.each([
+  ["/root/link", "/note/root/link"],
+  ["dir/link#Intro", "/note/Books/dir/link#Intro"],
+  ["../link", "/note/link"],
+  ["https://example.org/path?q=1#top", "https://example.org/path?q=1#top"],
+  ["www.example.org", "https://www.example.org"],
+])("both link forms resolve %s from Books/index", (target, expected) => {
+  globalThis.MutationObserver = window.MutationObserver;
+  globalThis.Window = window.Window;
+  globalThis.Node = window.Node;
+  const view = new EditorView({
+    parent: document.body,
+    doc: `See [${target}] [https://label.example](${target})`,
+    extensions: [markdown({extensions: [GFM]}), noteTitleFacet.of("Books/index"), linkPlugin()],
+  });
+  try {
+    expect(Array.from(view.dom.querySelectorAll("a.sb-link"), a => a.getAttribute("href"))).toEqual([expected, expected]);
   } finally {
     view.destroy();
   }

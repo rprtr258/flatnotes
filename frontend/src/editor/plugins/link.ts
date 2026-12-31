@@ -152,8 +152,12 @@ function noteHref(notePath: string): string {
 // routes and other site URLs (including API links in system notes) intact.
 export function markdownHref(raw: string, title: string): string | null {
   if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/(?:note|api|attachments|static)\/)/i.test(raw)) return raw;
+  if (/^www\./i.test(raw)) return normalizeUrl(raw);
   const [path] = raw.split(/[?#]/, 1);
-  const suffix = raw.slice(path.length);
+  // Allow literal heading text as well as already escaped fragments.
+  const suffix = raw.slice(path.length).replace(/#(.*)$/, (_, heading: string) =>
+    "#" + encodeURIComponent(heading).replace(/%25([0-9a-f]{2})/gi, "%$1"),
+  );
   if (path === "") return noteHref(title) + suffix;
   let decoded: string;
   try {
@@ -177,18 +181,19 @@ export function markdownHref(raw: string, title: string): string | null {
   return "/attachments/" + segments.map(encodeURIComponent).join("/") + suffix;
 }
 
-function linkHref(state: EditorState, node: SyntaxNode): string | null {
+function linkHref(state: EditorState, node: SyntaxNode, range: {textFrom: number, textTo: number}): string | null {
+  const title = state.facet(noteTitleFacet);
+  // GFM can also produce a URL inside the label.
   for (let child = node.firstChild; child !== null; child = child.nextSibling) {
-    if (child.name === "URL") return markdownHref(state.sliceDoc(child.from, child.to), state.facet(noteTitleFacet));
+    if (child.name === "URL" && child.from > range.textTo) {
+      return markdownHref(state.sliceDoc(child.from, child.to), title);
+    }
   }
-  const range = linkTextRange(state, node);
-  if (range === null) return null;
   const target = state.sliceDoc(range.textFrom, range.textTo);
-  const hash = target.indexOf("#");
-  if (hash < 0) return noteHref(target);
-  const hashStr = target.slice(0, hash);
-  const title = hashStr !== "" ? hashStr : state.facet(noteTitleFacet);
-  return noteHref(title) + "#" + encodeURIComponent(target.slice(hash + 1));
+  // Legacy double-bracket links start at the notebook root.
+  const wiki = node.from > 0 && state.sliceDoc(node.from - 1, node.from) === "[" &&
+    state.sliceDoc(node.to, node.to + 1) === "]";
+  return markdownHref(target, wiki && !target.startsWith("#") ? "" : title);
 }
 
 // Ensures a bare URL is openable: leaves scheme-bearing URLs (http,
@@ -276,7 +281,7 @@ export function linkPlugin(): Extension {
         if (isCursorInRange(state, node.from, node.to)) return;
         const range = linkTextRange(state, node);
         if (range === null) return; // autolink or unrecognised shape: leave raw
-        const href = linkHref(state, node.node);
+        const href = linkHref(state, node.node, range);
         if (href === null) return false;
         // Hide the leading markup ("[") and trailing markup ("](url)").
         decorations.push({
