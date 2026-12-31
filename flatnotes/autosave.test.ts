@@ -191,3 +191,40 @@ test("confirming deletion removes the open note from the explorer", async () => 
   expect(deleted).toBe(true);
   expect(document.querySelector("a[href=\"/note/A\"]")).toBeNull();
 });
+
+test("folder index stays virtual until edited and becomes a draft again when cleared", async () => {
+  const calls: string[] = [];
+  let exists = false;
+  mockFetch(async (path,options) => {
+    if (typeof path !== "string") throw new Error("Expected a URL string");
+    if (path.startsWith("/api/search")) {
+      return Response.json([{title:"Books/Dune"}, ...(exists ? [{title:"Books/index"}] : [])]);
+    }
+    if (path === "/api/tags") return Response.json([]);
+    if (options?.method === undefined) throw new Error(`Missing request options for ${path}`);
+    calls.push(options.method + " " + path);
+    if (options.method === "GET") return Response.json({}, {status:404});
+    exists = options.method !== "DELETE";
+    if (!exists) return new Response(null,{status:204});
+    if (typeof options.body !== "string") throw new Error("Expected a JSON note body");
+    return Response.json({title:"Books/index",content:(JSON.parse(options.body) as {content: string}).content,lastModified:1,revision:"abc"});
+  });
+  eventBus.emit("note-list-changed");
+  await settle();
+  const folder = () => document.querySelector("[aria-label=\"Books\"] + i");
+  document.querySelector<HTMLElement>("[aria-label=\"Books\"]")?.parentElement?.click();
+  await settle();
+  expect(document.querySelector("textarea")?.value).toBe("");
+  expect(folder()?.classList.contains("bi-folder")).toBe(true);
+  expect(calls).toEqual(["GET /api/notes/Books%2Findex"]);
+  edit("Introduction");
+  await Bun.sleep(1100);
+  expect(folder()?.classList.contains("bi-folder-fill")).toBe(true);
+  edit("");
+  await Bun.sleep(1100);
+  expect(folder()?.classList.contains("bi-folder")).toBe(true);
+  edit("New introduction");
+  eventBus.emit("navigate", {href:"/"});
+  await settle();
+  expect(calls.slice(1)).toEqual(["POST /api/notes","DELETE /api/notes/Books%2Findex?revision=abc","POST /api/notes"]);
+});

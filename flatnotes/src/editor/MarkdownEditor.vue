@@ -14,6 +14,7 @@ import {setDiagnostics} from "@codemirror/lint";
 import {history, defaultKeymap, historyKeymap} from "@codemirror/commands";
 import {searchKeymap} from "@codemirror/search";
 import {
+  ensureSyntaxTree,
   syntaxHighlighting,
   HighlightStyle,
 } from "@codemirror/language";
@@ -79,6 +80,30 @@ function jumpToLine(n: number) {
   if (view === null || !Number.isSafeInteger(n) || n < 1 || n > view.state.doc.lines) return;
   const {from, to} = view.state.doc.line(n);
   view.dispatch({selection: {anchor:from, head:to}, effects:EditorView.scrollIntoView(from,{y:"center"})});
+}
+
+function jumpToLocation() {
+  const line = new URLSearchParams(location.search).get("line") ?? location.hash.match(/^#L(\d+)$/)?.[1];
+  if (line !== undefined && line !== "") {
+    jumpToLine(Number(line));
+    return;
+  }
+  if (view === null || location.hash === "") return;
+  const slug = (text: string) => text.toLowerCase().replace(/\s/g, "-").replace(/[^\p{L}\p{N}_-]/gu, "");
+  let target: string;
+  try {
+    target = slug(decodeURIComponent(location.hash.slice(1)));
+  } catch {
+    return;
+  }
+  const doc = view.state.doc;
+  let heading = 0;
+  ensureSyntaxTree(view.state, doc.length, 100)?.iterate({enter(node) {
+    if (heading !== 0 || !/^(ATX|Setext)Heading/.test(node.name)) return;
+    const source = doc.lineAt(node.from);
+    if (slug(source.text.replace(/^#{1,6}\s+/, "").replace(/\s+#+$/, "")) === target) heading = source.number;
+  }});
+  if (heading !== 0) jumpToLine(heading);
 }
 
 function showIssues() {
@@ -198,7 +223,7 @@ onMounted(() => {
   });
   if (!props.readOnly) view.focus();
   showIssues();
-  jumpToLine(Number(new URLSearchParams(location.search).get("line") ?? location.hash.match(/^#L(\d+)$/)?.[1]));
+  jumpToLocation();
 });
 
 onBeforeUnmount(() => {
@@ -232,7 +257,7 @@ function getContent(): string {
   return view?.state.doc.toString() ?? "";
 }
 
-defineExpose({getContent, jumpToLine, handleDrag, finishUploads, get uploading() { return pending.size > 0; }});
+defineExpose({getContent, jumpToLine, jumpToLocation, handleDrag, finishUploads, get uploading() { return pending.size > 0; }});
 </script>
 
 <template>

@@ -463,6 +463,12 @@ func (app *App) updateNote(title string, data NotePatchModel) (NoteContentRespon
 }
 
 func (app *App) DeleteNote(title string) error {
+	return app.DeleteNoteIfCurrent(title, "")
+}
+
+var ErrNoteChanged = errors.New("note changed on disk")
+
+func (app *App) DeleteNoteIfCurrent(title, revision string) error {
 	app.mu.Lock()
 	defer app.mu.Unlock()
 
@@ -471,6 +477,15 @@ func (app *App) DeleteNote(title string) error {
 		return err
 	}
 
+	if revision != "" {
+		content, err := note.GetContent()
+		if err != nil {
+			return err
+		}
+		if contentRevision(content) != revision {
+			return ErrNoteChanged
+		}
+	}
 	if err := note.Delete(); err != nil {
 		return err
 	}

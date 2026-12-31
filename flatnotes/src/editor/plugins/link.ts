@@ -147,13 +147,38 @@ function noteHref(notePath: string): string {
   return "/note/" + notePath.split("/").map(encodeURIComponent).join("/");
 }
 
-// Resolves a Link node to a navigation href. A standard `[text](url)` link
-// yields its URL; a URL-less link (e.g. a `[[note path]]` wikilink, which the
-// parser exposes as a bracketed Link with no URL child) yields the note URL
-// built from the link text. Returns null for unrecognised shapes.
+// Markdown paths are relative to the note's folder. Keep explicit SPA
+// routes and other site URLs (including API links in system notes) intact.
+export function markdownHref(raw: string, title: string): string | null {
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|\/(?:note|api|attachments|static)\/)/i.test(raw)) return raw;
+  const [path] = raw.split(/[?#]/, 1);
+  const suffix = raw.slice(path.length);
+  if (path === "") return noteHref(title) + suffix;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    return null;
+  }
+  const segments = decoded.startsWith("/") ? [] : title.split("/").slice(0, -1);
+  for (const part of decoded.split("/")) {
+    if (part === "" || part === ".") continue;
+    if (part === "..") {
+      if (segments.length === 0) return null;
+      segments.pop();
+    } else segments.push(part);
+  }
+  const name = segments.join("/");
+  if (name === "") return null;
+  if (name.endsWith(".md") || name.startsWith(".meta/") || segments.at(-1)?.includes(".") !== true) {
+    return noteHref(name.replace(/\.md$/, "")) + suffix;
+  }
+  return "/attachments/" + segments.map(encodeURIComponent).join("/") + suffix;
+}
+
 function linkHref(state: EditorState, node: SyntaxNode): string | null {
   for (let child = node.firstChild; child !== null; child = child.nextSibling) {
-    if (child.name === "URL") return state.sliceDoc(child.from, child.to);
+    if (child.name === "URL") return markdownHref(state.sliceDoc(child.from, child.to), state.facet(noteTitleFacet));
   }
   const range = linkTextRange(state, node);
   if (range === null) return null;

@@ -2,9 +2,10 @@
 
 ## Folders and index.md
 
-Click the name of a folder such as Books in the tree to open Books/index.md.
-The first visit creates an empty note if needed. The folder represents its index
-in the tree. A root index.md is an ordinary note.
+A folder such as Books opens its own Books/index.md. An outline icon means
+the note is still a blank draft. The first nonblank edit creates the file and
+fills the icon. Clearing the note removes the file. A root index.md is an
+ordinary note.
 
 Add an introduction, a relative link such as `[Dune](Dune.md)`, and this block
 to Books/index.md to list the other notes in Books and its subfolders.

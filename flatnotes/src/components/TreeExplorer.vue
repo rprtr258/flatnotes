@@ -130,7 +130,7 @@ function navigate(row: FlatRow, event: Event): void {
   // The virtual root has no index note and cannot create one.
   if (row.path === ".meta") return toggle(row.path);
   if (row.isDir) expanded.value.add(row.path);
-  const href = noteHref(row.title) + (row.isDir && !row.path.startsWith(".meta/") ? "?folder" : "");
+  const href = noteHref(row.title);
   eventBus.emit("navigate", {href, event});
 }
 
