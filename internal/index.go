@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"os"
 	"time"
+
+	"github.com/rprtr258/fun/set"
 )
 
 type directoryWatch interface {
 	add(path string)
-	changes(root string) (map[string]bool, bool)
+	changes(root string) (set.Set[string], bool)
 	close()
 }
 
@@ -24,7 +26,7 @@ func (app *App) replace(doc NoteDocument) {
 func (app *App) updateIndex() error {
 	if app.watch != nil && time.Now().Before(app.reconcileAt) {
 		if dirty, ok := app.watch.changes(app.Dir); ok {
-			for title := range dirty {
+			for title := range dirty.All {
 				if err := app.refresh(title); err != nil {
 					app.reconcileAt = time.Time{}
 					return err
@@ -44,14 +46,14 @@ func (app *App) updateIndex() error {
 	if err != nil {
 		return fmt.Errorf("get notes: %w", err)
 	}
-	seen := make(map[string]bool, len(notes))
+	seen := set.New[string](len(notes))
 	var changed []NoteDocument
 	for _, note := range notes {
 		modified, err := note.LastModified()
 		if err != nil {
 			return err
 		}
-		seen[note.Title] = true
+		seen.Add(note.Title)
 		old, ok := app.Notes[note.Title]
 		if !verifyContent && ok && modified.Equal(old.Modtime) {
 			continue
@@ -66,7 +68,7 @@ func (app *App) updateIndex() error {
 		changed = append(changed, document(note.Title, content, modified))
 	}
 	for id := range app.Notes {
-		if !seen[id] {
+		if !seen.Contains(id) {
 			app.invalidate(id)
 		}
 	}

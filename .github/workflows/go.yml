@@ -35,3 +35,6 @@ jobs:
 
       - name: Test
         run: go test -race -shuffle=on -v ./...
+
+      - name: Run benchmarks once
+        run: go test -run '^$' -bench . -benchtime=1x -benchmem ./...
