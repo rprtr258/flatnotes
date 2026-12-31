@@ -108,22 +108,24 @@ onMounted(() => {
     <template v-else>
       <div class="tools">
         <small>{{ sorted.length }} notes</small>
-        <details v-if="!tagsFailed && tags?.length">
-          <summary>Tags</summary>
-          <div class="tags">
-            <a v-for="tag in tags" :key="tag" class="tag" :href="'/search?term=' + encodeURIComponent('#' + tag)"
-              @click.prevent="openTag(tag, $event)">#{{ tag }}</a>
-          </div>
-        </details>
       </div>
       <div class="file head">
-        <button v-for="column in columns" :key="column" type="button" @click="toggleSort(column)">
-          {{ column }}
-          <template v-if="sort.column === column">
-            <Icon :name="sort.descending ? 'arrow-down' : 'arrow-up'" />
-            <span class="visually-hidden">{{ sort.descending ? "descending" : "ascending" }}</span>
-          </template>
-        </button>
+        <div v-for="column in columns" :key="column" class="heading">
+          <button type="button" @click="toggleSort(column)">
+            {{ column }}
+            <template v-if="sort.column === column">
+              <Icon :name="sort.descending ? 'arrow-down' : 'arrow-up'" />
+              <span class="visually-hidden">{{ sort.descending ? "descending" : "ascending" }}</span>
+            </template>
+          </button>
+          <details v-if="column === 'Tags' && !tagsFailed && tags?.length">
+            <summary aria-label="Browse tags" title="Browse tags"><Icon name="chevron-down" /></summary>
+            <div class="tags">
+              <a v-for="tag in tags" :key="tag" class="tag" :href="'/search?term=' + encodeURIComponent('#' + tag)"
+                @click.prevent="openTag(tag, $event)">#{{ tag }}</a>
+            </div>
+          </details>
+        </div>
       </div>
       <a v-for="note in sorted" :key="note.title" class="file" :href="note.href" @click.prevent="openNote(note.href, $event)">
         <span>{{ note.name }}</span><span>/{{ note.folder }}</span>
@@ -136,10 +138,15 @@ onMounted(() => {
 
 <style scoped>
 .tools { display:flex; align-items:center; gap:15px; font-size:13px; margin-bottom:8px; }
+.heading { display:flex; align-items:center; gap:4px; }
+.heading:last-child { justify-content:flex-end; }
 details { position:relative; }
+summary { list-style:none; cursor:pointer; padding:0 4px; }
+summary::-webkit-details-marker { display:none; }
+details[open] summary { transform:rotate(180deg); }
 .tags {
   display:flex; flex-wrap:wrap; gap:5px; background:var(--colour-background-elevated);
-  border:1px solid var(--colour-border); position:absolute; z-index:1; padding:10px;
+  border:1px solid var(--colour-border); position:absolute; right:0; z-index:1; padding:10px;
   max-height:40vh; overflow:auto; width:min(340px,60vw); border-radius:6px;
 }
 .file {
