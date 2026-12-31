@@ -7,7 +7,10 @@ import {
   highlightSpecialChars,
   drawSelection,
   highlightActiveLine,
+  lineNumbers,
 } from "@codemirror/view";
+import {autocompletion} from "@codemirror/autocomplete";
+import {setDiagnostics} from "@codemirror/lint";
 import {history, defaultKeymap, historyKeymap} from "@codemirror/commands";
 import {searchKeymap} from "@codemirror/search";
 import {
@@ -18,7 +21,10 @@ import {tags} from "@lezer/highlight";
 import {markdown, markdownLanguage} from "@codemirror/lang-markdown";
 import {languages} from "@codemirror/language-data";
 import {GFM} from "@lezer/markdown";
+import {configuration, Issue} from "../config.js";
+import {configCompletions} from "./plugins/config.js";
 import {noteTitleFacet} from "./plugins/link.js";
+import {configSources} from "./plugins/configSources.js";
 import {cleanPlugins} from "./clean.js";
 import api from "../api.js";
 import {toast} from "../composables/useToast.js";
@@ -27,6 +33,8 @@ import "./editor.scss";
 const props = defineProps<{
   initialValue?: string,
   readOnly?: boolean,
+  configMode?: boolean,
+  issues?: Issue[],
   noteTitle?: string,
 }>();
 
@@ -64,6 +72,31 @@ let view: EditorView | null = null;
 // Reconfigured when the note title changes so the image plugin can resolve
 // relative image paths against the (possibly renamed) note's directory.
 const titleCompartment = new Compartment();
+const configCompartment = new Compartment();
+const numbersCompartment = new Compartment();
+
+function jumpToLine(n: number) {
+  if (view === null || !Number.isSafeInteger(n) || n < 1 || n > view.state.doc.lines) return;
+  const {from, to} = view.state.doc.line(n);
+  view.dispatch({selection: {anchor:from, head:to}, effects:EditorView.scrollIntoView(from,{y:"center"})});
+}
+
+function showIssues() {
+  if (view === null || (!props.configMode && props.issues === undefined)) return;
+  const state = view.state;
+  view.dispatch(setDiagnostics(state, (props.issues ?? []).map(issue => {
+    const line = state.doc.line(Math.min(state.doc.lines, Math.max(issue.line, 1)));
+    const from = Math.min(line.to, line.from + Math.max(0,issue.column-1));
+    return {from, to:line.to, severity:"error", message:issue.message};
+  })));
+}
+watch(() => props.issues, showIssues);
+watch(() => props.configMode, active => {
+  view?.dispatch({effects:configCompartment.reconfigure(active ? configCompletions : [])});
+});
+watch(() => configuration.value?.settings.editor.lineNumbers, active => {
+  view?.dispatch({effects:numbersCompartment.reconfigure(active === true ? lineNumbers() : [])});
+});
 
 const pending = new Set<{ pos: number, done: Promise<void> }>();
 
@@ -136,6 +169,10 @@ onMounted(() => {
         EditorState.readOnly.of(!!props.readOnly),
         EditorView.editable.of(!props.readOnly),
         titleCompartment.of(noteTitleFacet.of(props.noteTitle ?? "")),
+        props.readOnly ? [] : autocompletion(),
+        props.readOnly && props.noteTitle === ".meta/CONFIG.resolved" ? configSources : [],
+        configCompartment.of(props.configMode ? configCompletions : []),
+        numbersCompartment.of(configuration.value?.settings.editor.lineNumbers === true ? lineNumbers() : []),
         EditorView.lineWrapping,
         highlightSpecialChars(),
         drawSelection(),
@@ -160,6 +197,8 @@ onMounted(() => {
     parent: hostEl.value,
   });
   if (!props.readOnly) view.focus();
+  showIssues();
+  jumpToLine(Number(new URLSearchParams(location.search).get("line") ?? location.hash.match(/^#L(\d+)$/)?.[1]));
 });
 
 onBeforeUnmount(() => {
@@ -193,7 +232,7 @@ function getContent(): string {
   return view?.state.doc.toString() ?? "";
 }
 
-defineExpose({getContent, handleDrag, finishUploads, get uploading() { return pending.size > 0; }});
+defineExpose({getContent, jumpToLine, handleDrag, finishUploads, get uploading() { return pending.size > 0; }});
 </script>
 
 <template>

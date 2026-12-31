@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import {ref, watch, onBeforeUnmount} from "vue";
+import {computed, ref, watch, onBeforeUnmount} from "vue";
 import * as constants from "../constants.js";
 import {eventBus} from "../eventBus.js";
+import Doctor from "./Doctor.vue";
+import {refreshConfig, configDraft, Issue} from "../config.js";
+import {localIssues} from "../editor/plugins/config.js";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import MarkdownEditor from "../editor/MarkdownEditor.vue";
 import Icon from "../ui/Icon.vue";
@@ -29,6 +32,49 @@ const markdownEditor = ref<{
   readonly uploading: boolean,
 } | null>(null);
 
+const readOnly = computed(() => currentNote.value?.title.startsWith(".meta/") ?? false);
+const configMode = computed(() => currentNote.value !== null && titleInput.value.trim() === "CONFIG" && !readOnly.value);
+const saving = ref(false);
+const issues = ref<Issue[]>([]);
+const checking = ref(false);
+let checkTimer: number | undefined;
+let validation: {content:string, result:Promise<boolean>} | undefined;
+let version = 0;
+
+function scheduleCheck(content = markdownEditor.value?.getContent() ?? initialContent.value) {
+  const id = ++version;
+  window.clearTimeout(checkTimer);
+  validation = undefined;
+  checking.value = configMode.value;
+  issues.value = configMode.value ? localIssues(content) : [];
+  if (configMode.value) checkTimer = window.setTimeout(() => {
+    if (version === id) void checkConfig(content);
+  }, 200);
+}
+
+function checkConfig(content:string): Promise<boolean> {
+  if (validation?.content === content) return validation.result;
+  window.clearTimeout(checkTimer);
+  const id = version;
+  checking.value = true;
+  const result = api<{issues:Issue[]}>("/api/config/validate", {body:{content}})
+    .then(data => {
+      if (id !== version) return false;
+      issues.value = data.issues;
+      return issues.value.length === 0;
+    })
+    .catch(() => {
+      if (id === version) {
+        issues.value = [{line:1, column:1, message:"Cannot validate settings. Try again."}];
+        validation = undefined;
+      }
+      return false;
+    })
+    .finally(() => { if (id === version) checking.value = false; });
+  validation = {content,result};
+  return result;
+}
+
 let timer: number | undefined;
 let inFlight: Promise<boolean> | null = null;
 let discarded = false;
@@ -55,15 +101,27 @@ watch(() => [props.titleToLoad, props.openFolder] as const, async ([title], _, o
   const request = {stale: false};
   onCleanup(() => { request.stale = true; });
   currentNote.value = null;
+  window.clearTimeout(checkTimer);
+  window.clearTimeout(timer);
+  window.onbeforeunload = null;
+  ++version;
+  validation = undefined;
+  checking.value = false;
+  issues.value = [];
+  if (title === ".meta/DOCTOR") return;
   noteLoadFailed.value = false;
   discarded = false;
   try {
-    const data = title !== undefined && title !== null && title !== "" ? await loadNote(title, () => request.stale) : null;
+    const data = title !== null && title !== undefined && title !== "" ? await loadNote(title, () => request.stale).catch(error => {
+      if (title === "CONFIG" && error instanceof ApiError && error.status === 404) return new Note("CONFIG",null,configDraft);
+      throw error;
+    }) : null;
     if (request.stale) return;
     currentNote.value = data !== null ? new Note(data.title, data.lastModified, data.content) : new Note();
     titleInput.value = currentNote.value.title;
     initialContent.value = currentNote.value.content ?? "";
     editorKey.value++;
+    if (configMode.value) scheduleCheck(initialContent.value);
   } catch (error) {
     if (request.stale) return;
     noteLoadFailed.value = true;
@@ -85,7 +143,8 @@ function dirty(): boolean {
 }
 
 function scheduleSave(): void {
-  if (discarded || deleting) return;
+  if (discarded || deleting || readOnly.value) return;
+  if (configMode.value || checking.value || issues.value.length > 0) scheduleCheck();
   window.clearTimeout(timer);
   window.onbeforeunload = (event) => {
     if (!dirty() && inFlight === null && markdownEditor.value?.uploading !== true) return;
@@ -97,7 +156,10 @@ function scheduleSave(): void {
 
 async function save(note: Note, title: string, content: string): Promise<boolean> {
   try {
+    if (title === "CONFIG" && !await checkConfig(content)) return false;
     const response = await saveNote(note.lastModified === null ? null : note.title, title, content);
+    window.dispatchEvent(new window.Event("flatnotes:saved"));
+    if (title === "CONFIG" || note.title === "CONFIG") void refreshConfig();
     // Only advance the saved snapshot. The user may still be typing.
     currentNote.value = new Note(response.title, response.lastModified, response.content);
     if (titleInput.value.trim() === title) titleInput.value = response.title;
@@ -107,7 +169,9 @@ async function save(note: Note, title: string, content: string): Promise<boolean
     if (!dirty()) toast("Note saved ✓", {variant: "success"});
     return true;
   } catch (error) {
-    if (error instanceof ApiError && error.status === 409) {
+    if (error instanceof ApiError && error.status === 422) {
+      if (content === markdownEditor.value?.getContent()) issues.value = (error.body as {issues:Issue[]}).issues;
+    } else if (error instanceof ApiError && error.status === 409) {
       toast("A note with this title already exists. Please choose another title.", {variant: "danger"});
     } else if (error instanceof ApiError && error.status === 400) {
       toast("Invalid note title.", {variant: "danger"});
@@ -122,6 +186,7 @@ async function save(note: Note, title: string, content: string): Promise<boolean
 // to their debounce timer. All callers share the same in-flight request.
 async function flush(leaving = true): Promise<boolean> {
   if (deleting) return false;
+  if (readOnly.value) return true;
   if (leaving && markdownEditor.value?.uploading === true) await markdownEditor.value.finishUploads();
   if (discarded) return true;
   window.clearTimeout(timer);
@@ -133,8 +198,9 @@ async function flush(leaving = true): Promise<boolean> {
         return false;
       }
       if (currentNote.value === null || markdownEditor.value === null) return false;
+      saving.value = true;
       inFlight = save(currentNote.value, title, markdownEditor.value.getContent())
-        .finally(() => { inFlight = null; });
+        .finally(() => { inFlight = null; saving.value = false; });
     }
     if (!await inFlight) return false;
     if (!leaving && dirty()) {
@@ -145,6 +211,13 @@ async function flush(leaving = true): Promise<boolean> {
   if (markdownEditor.value?.uploading !== true) window.onbeforeunload = null;
   return true;
 }
+function handleShortcut(event: KeyboardEvent) {
+  if (configMode.value && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
+    event.preventDefault();
+    void flush();
+  }
+}
+window.addEventListener("keydown", handleShortcut);
 defineExpose({flush, get deleting() { return deleting; }});
 
 function closeNote(): void {
@@ -168,6 +241,7 @@ async function deleteNote(): Promise<void> {
   deleting = true;
   try {
     await removeNote(note.title);
+    if (note.title === "CONFIG") await refreshConfig();
     emit("note-deleted");
     deleting = false;
     closeNote();
@@ -178,6 +252,9 @@ async function deleteNote(): Promise<void> {
 }
 
 onBeforeUnmount(() => {
+  ++version;
+  window.clearTimeout(checkTimer);
+  window.removeEventListener("keydown",handleShortcut);
   window.clearTimeout(timer);
   window.onbeforeunload = null;
 });
@@ -192,7 +269,8 @@ onBeforeUnmount(() => {
     @drop.capture="markdownEditor?.handleDrag($event)"
   >
     <!-- Loading -->
-    <div v-if="currentNote == null" class="h-100 d-flex flex-column justify-content-center">
+    <Doctor v-if="titleToLoad === '.meta/DOCTOR'" />
+    <div v-else-if="currentNote === null" class="h-100 d-flex flex-column justify-content-center">
       <LoadingIndicator
         :failed="noteLoadFailed"
         :failed-icon="noteLoadFailedIcon ?? undefined"
@@ -209,17 +287,24 @@ onBeforeUnmount(() => {
           type="text"
           class="h2 title-input flex-grow-1"
           v-model="titleInput"
+          :readonly="readOnly"
           placeholder="Title"
           @input="scheduleSave"
         />
 
         <!-- Buttons -->
-        <div class="d-flex">
+        <div class="d-flex align-items-center gap-2">
+          <span v-if="configMode && issues.length" class="config-error" role="img"
+            aria-label="Invalid configuration" :title="issues[0].message">
+            <Icon name="exclamation-circle-fill" />
+          </span>
+          <span v-else-if="saving" class="saving" role="status" aria-label="Saving"></span>
           <!-- Delete -->
           <button
-            v-if="currentNote.lastModified != null"
+            v-if="!readOnly && currentNote.lastModified != null"
             type="button"
             class="bttn"
+            :disabled="saving"
             @click="deleteNote"
           >
             <Icon name="trash" /> Delete
@@ -231,6 +316,9 @@ onBeforeUnmount(() => {
       <div class="note flex-grow-1">
         <MarkdownEditor
           :key="editorKey"
+          :read-only="readOnly"
+          :config-mode="configMode"
+          :issues="configMode ? issues : undefined"
           :initial-value="initialContent"
           :note-title="currentNote?.title ?? ''"
           ref="markdownEditor"
@@ -245,6 +333,16 @@ onBeforeUnmount(() => {
 <style lang="scss" scoped>
 @use "../colours";
 
+.config-error { color: #dc3545; }
+.saving {
+  width: 1em;
+  height: 1em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin .75s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
 .note-view, .note { min-height: 0; }
 .title-input {
   border: none;

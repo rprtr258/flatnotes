@@ -2,6 +2,7 @@
 import {computed, ref, watch, onMounted, onUnmounted, nextTick} from "vue";
 import Mousetrap from "mousetrap";
 
+import {configuration, refreshConfig} from "../config.js";
 import NavBar from "./NavBar.vue";
 import {Note} from "../classes.js";
 import Logo from "./Logo.vue";
@@ -118,6 +119,15 @@ function route(): void {
   openFolder.value = false;
 
   if (basePath === constants.basePaths.home) {
+    const home = configuration.value?.settings.ui.home;
+    if (home !== undefined && home !== "") {
+      history.replaceState(null, "", new Note(home).href);
+      activeURL = location.href;
+      noteTitle.value = home;
+      updateDocumentTitle(home);
+      currentView.value = views.note;
+      return;
+    }
     updateDocumentTitle();
     currentView.value = views.home;
     nextTick(() => focusSearchInput());
@@ -223,25 +233,43 @@ Mousetrap.bind("ctrl+k", () => {
   return false;
 });
 
-const storedDarkTheme = localStorage.getItem("darkTheme");
-if (storedDarkTheme !== null) {
-  darkTheme.value = storedDarkTheme === "true";
-} else if (typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches) {
-  darkTheme.value = true;
+const systemTheme = typeof window.matchMedia === "function"
+  ? window.matchMedia("(prefers-color-scheme: dark)")
+  : undefined;
+function applyTheme() {
+  const theme = configuration.value?.settings.ui.theme;
+  const local = localStorage.getItem("darkTheme");
+  darkTheme.value = theme === undefined || theme === "auto"
+    ? (local === null ? systemTheme?.matches === true : local === "true")
+    : theme === "dark";
 }
-
+applyTheme();
+watch(() => configuration.value?.settings.ui.theme, applyTheme);
 route();
+void refreshConfig().then(() => {
+  if (currentView.value === views.home && location.pathname === "/" && (configuration.value?.settings.ui.home ?? "") !== "") route();
+});
 
+let refreshTimer: number;
+function refreshVisible() {
+  if (!document.hidden) void refreshConfig();
+}
 function onPopState(): void {
   void navigate(location.href, undefined, true);
 }
 
 onMounted(() => {
+  systemTheme?.addEventListener("change", applyTheme);
+  refreshTimer = window.setInterval(refreshVisible, 15000);
+  window.addEventListener("focus", refreshVisible);
   window.addEventListener("resize", updateMaxWidth);
   window.addEventListener("popstate", onPopState);
 });
 
 onUnmounted(() => {
+  systemTheme?.removeEventListener("change", applyTheme);
+  window.clearInterval(refreshTimer);
+  window.removeEventListener("focus", refreshVisible);
   window.removeEventListener("resize", updateMaxWidth);
   window.removeEventListener("popstate", onPopState);
   eventBus.off("navigate");

@@ -32,7 +32,7 @@ func TestSearchHighlightShortLine(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	// content line is shorter than 100 runes and the match starts at index 0,
-	// so j-100 == -100 -> substring must clamp the offset instead of panicking.
+	// so j-100 === -100 -> substring must clamp the offset instead of panicking.
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "note.md"), []byte("hello world"), 0o644))
 
 	app := use(New(dir))(t)

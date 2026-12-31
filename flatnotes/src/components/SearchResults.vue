@@ -128,7 +128,7 @@ function openNote(href: string, event?: Event): void {
   <div ref="container" class="mb-4">
     <!-- Searching -->
     <div
-      v-if="searchResults == null || searchResults.length === 0"
+      v-if="searchResults === null || searchResults.length === 0"
       class="h-100 d-flex flex-column justify-content-center"
     >
       <LoadingIndicator

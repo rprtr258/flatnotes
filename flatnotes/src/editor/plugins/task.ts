@@ -24,6 +24,7 @@ class TaskCheckboxWidget extends WidgetType {
     const input = document.createElement("input");
     input.type = "checkbox";
     input.checked = this.checked;
+    input.disabled = view.state.readOnly;
     input.className = "sb-task";
     // Toggle the source marker on click. `this.checked` is the pre-click
     // state, so we insert the opposite marker.
