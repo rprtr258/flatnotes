@@ -24,11 +24,11 @@ export default async function api<T = unknown>(path: string, options: ApiOptions
     url += "?" + sp.toString();
   }
 
-  const headers: Record<string, string> = { "Content-Type": "application/json" };
+  const headers: Record<string, string> = body instanceof Blob ? {} : { "Content-Type": "application/json" };
   const response = await fetch(url, {
     method: method || (body ? "POST" : "GET"),
     headers,
-    body: body ? JSON.stringify(body) : undefined,
+    body: body instanceof Blob ? body : body ? JSON.stringify(body) : undefined,
   });
 
   const text = await response.text();

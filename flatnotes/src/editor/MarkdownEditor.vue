@@ -20,6 +20,8 @@ import {languages} from "@codemirror/language-data";
 import {GFM} from "@lezer/markdown";
 import {noteTitleFacet} from "./plugins/link";
 import {cleanPlugins} from "./clean";
+import api from "../api";
+import {toast} from "../composables/useToast";
 import "./editor.scss";
 
 const props = defineProps<{
@@ -28,7 +30,7 @@ const props = defineProps<{
   noteTitle?: string;
 }>();
 
-const emit = defineEmits<{ change: [] }>();
+const emit = defineEmits<{ change: []; upload: [] }>();
 
 // Theme-aware syntax highlighting. Colours are CSS variables, so the same
 // style keeps contrast on both light and dark themes (the built-in
@@ -63,6 +65,68 @@ let view: EditorView | null = null;
 // relative image paths against the (possibly renamed) note's directory.
 const titleCompartment = new Compartment();
 
+const pending = new Set<{ pos: number; done: Promise<void> }>();
+
+async function upload(file: File): Promise<string> {
+  try {
+    const asset = await api<{ url: string; image: boolean }>("/api/assets", {
+      params: { name: file.name }, body: file,
+    });
+    const label = file.name.replace(/[\r\n]/g, " ").replace(/[\\[\]`*_<>]/g, "\\$&");
+    return `${asset.image ? "!" : ""}[${label}](${asset.url})`;
+  } catch {
+    toast(`Could not upload ${file.name}.`, { variant: "danger" });
+    return "";
+  }
+}
+
+const dropCursorStyle = ref<{ left: string; top: string; height: string } | null>(null);
+
+function handleDrag(event: DragEvent) {
+  if (event.type === "dragleave") {
+    const page = event.currentTarget as HTMLElement;
+    if (!(event.relatedTarget instanceof Node && page.contains(event.relatedTarget))) {
+      dropCursorStyle.value = null;
+    }
+    return;
+  }
+  if (!view || props.readOnly || !event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  event.stopPropagation();
+  event.dataTransfer.dropEffect = "copy";
+
+
+  const editor = view;
+  const pos = editor.posAtCoords({ x: event.clientX, y: event.clientY }, false);
+  if (event.type === "dragover") {
+    const rect = editor.coordsAtPos(pos);
+    dropCursorStyle.value = rect && {
+      left: `${rect.left}px`,
+      top: `${rect.top}px`,
+      height: `${rect.bottom - rect.top}px`,
+    };
+    return;
+  }
+
+  dropCursorStyle.value = null;
+  const drop = { pos, done: Promise.resolve() };
+  pending.add(drop);
+  emit("upload");
+  editor.focus();
+  drop.done = Promise.all(Array.from(event.dataTransfer.files, upload))
+    .then(links => {
+      const insert = links.filter(Boolean).join("\n");
+      if (view === editor && insert) {
+        editor.dispatch({ changes: { from: drop.pos, insert }, userEvent: "input.drop" });
+      }
+    })
+    .finally(() => { pending.delete(drop); });
+}
+
+async function finishUploads() {
+  while (pending.size) await Promise.all(Array.from(pending, drop => drop.done));
+}
+
 onMounted(() => {
   if (!hostEl.value) return;
   view = new EditorView({
@@ -87,7 +151,9 @@ onMounted(() => {
         syntaxHighlighting(highlightStyle),
         ...cleanPlugins(),
         EditorView.updateListener.of((tr) => {
-          if (tr.docChanged) emit("change");
+          if (!tr.docChanged) return;
+          for (const drop of pending) drop.pos = tr.changes.mapPos(drop.pos);
+          emit("change");
         }),
       ],
     }),
@@ -127,9 +193,12 @@ function getContent(): string {
   return view?.state.doc.toString() ?? "";
 }
 
-defineExpose({ getContent });
+defineExpose({ getContent, handleDrag, finishUploads, get uploading() { return pending.size > 0; } });
 </script>
 
 <template>
   <div ref="hostEl" class="cm-host"></div>
+  <Teleport to="body">
+    <span v-if="dropCursorStyle" class="file-drop-cursor" :style="dropCursorStyle" aria-hidden="true"></span>
+  </Teleport>
 </template>

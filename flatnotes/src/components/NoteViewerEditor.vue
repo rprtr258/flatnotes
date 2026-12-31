@@ -21,7 +21,7 @@ const editorKey = ref(0);
 const noteLoadFailed = ref(false);
 const noteLoadFailedIcon = ref<string | null>(null);
 const noteLoadFailedMessage = ref("Failed to load Note");
-const markdownEditor = ref<{ getContent: () => string } | null>(null);
+const markdownEditor = ref<InstanceType<typeof MarkdownEditor> | null>(null);
 
 let timer: number | undefined;
 let inFlight: Promise<boolean> | null = null;
@@ -82,7 +82,7 @@ function scheduleSave(): void {
   if (discarded || deleting) return;
   window.clearTimeout(timer);
   window.onbeforeunload = (event) => {
-    if (!dirty() && !inFlight) return;
+    if (!dirty() && !inFlight && !markdownEditor.value?.uploading) return;
     event.preventDefault();
     event.returnValue = true;
   };
@@ -120,6 +120,7 @@ async function save(note: Note, title: string, content: string): Promise<boolean
 // to their debounce timer. All callers share the same in-flight request.
 async function flush(leaving = true): Promise<boolean> {
   if (deleting) return false;
+  if (leaving && markdownEditor.value?.uploading) await markdownEditor.value.finishUploads();
   if (discarded) return true;
   window.clearTimeout(timer);
   while (inFlight || dirty()) {
@@ -138,7 +139,7 @@ async function flush(leaving = true): Promise<boolean> {
       return true;
     }
   }
-  window.onbeforeunload = null;
+  if (!markdownEditor.value?.uploading) window.onbeforeunload = null;
   return true;
 }
 defineExpose({ flush, get deleting() { return deleting; } });
@@ -180,7 +181,12 @@ onBeforeUnmount(() => {
 
 <template>
   <!-- Note -->
-  <div class="pb-4">
+  <div
+    class="pb-4"
+    @dragover.capture="markdownEditor?.handleDrag($event)"
+    @dragleave.capture="markdownEditor?.handleDrag($event)"
+    @drop.capture="markdownEditor?.handleDrag($event)"
+  >
     <!-- Loading -->
     <div v-if="currentNote == null" class="h-100 d-flex flex-column justify-content-center">
       <LoadingIndicator
@@ -225,6 +231,7 @@ onBeforeUnmount(() => {
           :note-title="currentNote?.title ?? ''"
           ref="markdownEditor"
           @change="scheduleSave"
+          @upload="scheduleSave"
         />
       </div>
     </div>

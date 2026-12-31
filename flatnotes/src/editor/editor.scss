@@ -133,3 +133,10 @@
   padding: 0 4px;
 }
 
+
+.file-drop-cursor {
+  position: fixed;
+  z-index: 1000;
+  pointer-events: none;
+  border-left: 3px solid var(--colour-brand);
+}

@@ -89,3 +89,38 @@ func TestNoteSearchAPI(t *testing.T) {
 	request(http.MethodDelete, "/api/notes/Folder/Note", "", http.StatusOK, nil)
 	request(http.MethodGet, "/api/notes/Folder/Note", "", http.StatusNotFound, nil)
 }
+
+func TestAssetDrop(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	server := fiber.New()
+	setupApp(server, config.Config{DataPath: dir}, nil)
+	var previous string
+	for _, body := range []string{"\x89PNG\r\n\x1a\nfirst", "\x89PNG\r\n\x1a\nsecond", "<html>"} {
+		res, err := server.Test(httptest.NewRequest("POST", "/api/assets?name=../my%20file.png", strings.NewReader(body)))
+		require.NoError(t, err)
+		require.Equal(t, 200, res.StatusCode)
+		var asset struct {
+			URL   string
+			Image bool
+		}
+		require.NoError(t, json.NewDecoder(res.Body).Decode(&asset))
+		res.Body.Close()
+		require.True(t, strings.HasPrefix(asset.URL, "/attachments/assets/"))
+		require.NotEqual(t, previous, asset.URL)
+		previous = asset.URL
+		require.Equal(t, body != "<html>", asset.Image)
+		get, err := server.Test(httptest.NewRequest("GET", asset.URL, nil))
+		require.NoError(t, err)
+		data, err := io.ReadAll(get.Body)
+		get.Body.Close()
+		require.NoError(t, err)
+		require.Equal(t, body, string(data))
+		if asset.Image {
+			require.Equal(t, "image/png", get.Header.Get("Content-Type"))
+		} else {
+			require.Contains(t, get.Header.Get("Content-Disposition"), "attachment")
+			require.Equal(t, "application/octet-stream", get.Header.Get("Content-Type"))
+		}
+	}
+}
