@@ -93,6 +93,7 @@ onMounted(() => {
     }),
     parent: hostEl.value,
   });
+  if (!props.readOnly) view.focus();
 });
 
 onBeforeUnmount(() => {
