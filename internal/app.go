@@ -19,6 +19,7 @@ import (
 	"github.com/rprtr258/fun/set"
 	"github.com/rs/zerolog/log"
 
+	"github.com/rprtr258/flatnotes/internal/config"
 	"github.com/rprtr258/flatnotes/internal/fts"
 )
 
@@ -37,7 +38,7 @@ var (
 // title. The '/' separator is allowed for nesting. Backslash, control chars,
 // path-traversal ("..") and empty path segments are rejected.
 func isValidTitle(title string) bool {
-	if strings.TrimSpace(title) == "" || strings.IndexFunc(title, unicode.IsControl) >= 0 {
+	if isSystemTitle(title) || strings.TrimSpace(title) == "" || strings.IndexFunc(title, unicode.IsControl) >= 0 {
 		return false
 	}
 	const _invalidChars = `<>:"\|?*` + "\n\r\t"
@@ -73,12 +74,14 @@ func extractTags(content string) (string, set.Set[string]) {
 
 type App struct {
 	// Keep filesystem operations and the Notes/index snapshot consistent across requests.
-	mu          sync.Mutex
-	watch       directoryWatch
-	reconcileAt time.Time
-	Dir         string
-	Index       *fts.Index[NoteDocument]
-	Notes       map[string]NoteDocument
+	mu           sync.Mutex
+	watch        directoryWatch
+	settings     config.State
+	configSource string
+	reconcileAt  time.Time
+	Dir          string
+	Index        *fts.Index[NoteDocument]
+	Notes        map[string]NoteDocument
 }
 
 func New(dir string) (*App, error) {
@@ -94,6 +97,7 @@ func New(dir string) (*App, error) {
 		Notes: map[string]NoteDocument{},
 	}
 
+	res.applyConfig("")
 	start := time.Now()
 	log.Info().Msg("started initial indexing")
 	if err := res.updateIndex(); err != nil {
@@ -336,6 +340,9 @@ func (app *App) Search(
 }
 
 func (app *App) GetNote(title string) (NoteContentResponseModel, error) {
+	if isSystemTitle(title) {
+		return app.systemNote(title)
+	}
 	app.mu.Lock()
 	defer app.mu.Unlock()
 
@@ -371,6 +378,9 @@ func (app *App) CreateNote(title, content string) (NoteContentResponseModel, err
 		return NoteContentResponseModel{}, ErrTitleInvalid
 	}
 
+	if err := validateConfig(title, content); err != nil {
+		return NoteContentResponseModel{}, err
+	}
 	note := Note{Title: title, NotesDir: app.Dir}
 	lastModified, err := note.save(nil, &content)
 	if err != nil {
@@ -391,6 +401,10 @@ func (app *App) UpdateNote(title string, data NotePatchModel) (NoteContentRespon
 	app.mu.Lock()
 	defer app.mu.Unlock()
 
+	return app.updateNote(title, data)
+}
+
+func (app *App) updateNote(title string, data NotePatchModel) (NoteContentResponseModel, error) {
 	previous, err := app.getNote(title)
 	if err != nil {
 		return NoteContentResponseModel{}, err
@@ -402,9 +416,24 @@ func (app *App) UpdateNote(title string, data NotePatchModel) (NoteContentRespon
 			return NoteContentResponseModel{}, ErrTitleInvalid
 		}
 	}
+	if note.Title == "CONFIG" {
+		if data.NewContent == nil {
+			content, err := previous.GetContent()
+			if err != nil {
+				return NoteContentResponseModel{}, err
+			}
+			data.NewContent = &content
+		}
+		if err := validateConfig(note.Title, *data.NewContent); err != nil {
+			return NoteContentResponseModel{}, err
+		}
+	}
 	modified, err := note.save(&previous, data.NewContent)
 	if err != nil {
 		return NoteContentResponseModel{}, err
+	}
+	if title == "CONFIG" && note.Title != "CONFIG" {
+		app.applyConfig("")
 	}
 	app.invalidate(title)
 	var content string
@@ -439,6 +468,9 @@ func (app *App) DeleteNote(title string) error {
 
 	if err := note.Delete(); err != nil {
 		return err
+	}
+	if title == "CONFIG" {
+		app.applyConfig("")
 	}
 	app.invalidate(title)
 	return nil

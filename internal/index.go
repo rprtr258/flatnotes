@@ -16,6 +16,9 @@ type directoryWatch interface {
 }
 
 func (app *App) replace(doc NoteDocument) {
+	if doc.Title == "CONFIG" {
+		app.applyConfig(doc.Content)
+	}
 	app.invalidate(doc.Title)
 	app.Index.Add(doc)
 	app.Notes[doc.Title] = doc
