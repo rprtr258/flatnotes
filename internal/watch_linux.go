@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/rprtr258/fun/set"
 	"golang.org/x/sys/unix"
 )
 
@@ -40,11 +41,11 @@ func (w *inotifyWatch) add(path string) {
 	w.dirs[wd] = path
 }
 
-func (w *inotifyWatch) changes(root string) (map[string]bool, bool) {
+func (w *inotifyWatch) changes(root string) (set.Set[string], bool) {
 	if w.dirs == nil {
-		return nil, false
+		return set.Set[string]{}, false
 	}
-	var dirty map[string]bool
+	dirty := set.New[string](0)
 	// Bound work under continuous writes. Directory moves, lost watches
 	// and queue overflow all require rebuilding the recursive watch set.
 	for range 64 {
@@ -53,7 +54,7 @@ func (w *inotifyWatch) changes(root string) (map[string]bool, bool) {
 			return dirty, true
 		}
 		if err != nil || n == 0 {
-			return nil, false
+			return set.Set[string]{}, false
 		}
 		for data := w.buf[:n]; len(data) > 0; {
 			wd := int(binary.NativeEndian.Uint32(data))
@@ -61,7 +62,7 @@ func (w *inotifyWatch) changes(root string) (map[string]bool, bool) {
 			size := int(binary.NativeEndian.Uint32(data[12:]))
 			dir, ok := w.dirs[wd]
 			if !ok || size == 0 || mask&unix.IN_ISDIR != 0 {
-				return nil, false
+				return set.Set[string]{}, false
 			}
 			name := unix.ByteSliceToString(data[unix.SizeofInotifyEvent : unix.SizeofInotifyEvent+size])
 			data = data[unix.SizeofInotifyEvent+size:]
@@ -70,16 +71,13 @@ func (w *inotifyWatch) changes(root string) (map[string]bool, bool) {
 			}
 			rel, err := filepath.Rel(root, filepath.Join(dir, name))
 			if err != nil {
-				return nil, false
+				return set.Set[string]{}, false
 			}
 			title := strings.TrimSuffix(rel, _markdownExt)
 			if isValidTitle(title) {
-				if dirty == nil {
-					dirty = make(map[string]bool)
-				}
-				dirty[title] = true
+				dirty.Add(title)
 			}
 		}
 	}
-	return nil, false
+	return set.Set[string]{}, false
 }
