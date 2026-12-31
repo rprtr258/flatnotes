@@ -17,8 +17,8 @@ import (
 	"github.com/rprtr258/fun"
 	"github.com/rs/zerolog/log"
 
-	"github.com/rprtr258/flatnotes/internal"
-	"github.com/rprtr258/flatnotes/internal/config"
+	"github.com/rprtr258/wildpaper/internal"
+	"github.com/rprtr258/wildpaper/internal/config"
 )
 
 var (
@@ -99,7 +99,7 @@ func uploadAsset(c *fiber.Ctx, dir string) error {
 func setupApp(fapp *fiber.App, cfg config.Config, app *internal.App) {
 	registerProgramRoutes(fapp, app)
 	root := func(c *fiber.Ctx) error {
-		html, err := os.ReadFile("flatnotes/dist/index.html")
+		html, err := os.ReadFile("frontend/dist/index.html")
 		if err != nil {
 			return fmt.Errorf("read index.html: %w", err)
 		}
@@ -257,7 +257,7 @@ func setupApp(fapp *fiber.App, cfg config.Config, app *internal.App) {
 		return uploadAsset(c, cfg.DataPath)
 	})
 
-	fapp.Static("/", "./flatnotes/dist")
+	fapp.Static("/", "./frontend/dist")
 	fapp.Static("/static", filepath.Join(cfg.DataPath, "static"))
 
 	fapp.Get("/attachments/*", func(c *fiber.Ctx) error {
@@ -307,7 +307,7 @@ func Run(ctx context.Context, cfg config.Config) error {
 
 	appLogic, err := internal.New(cfg.DataPath)
 	if err != nil {
-		return fmt.Errorf("NewFlatnotes: %w", err)
+		return fmt.Errorf("NewWildPaper: %w", err)
 	}
 
 	defer appLogic.Close()

@@ -1,4 +1,4 @@
-module github.com/rprtr258/flatnotes
+module github.com/rprtr258/wildpaper
 
 go 1.27.0
 

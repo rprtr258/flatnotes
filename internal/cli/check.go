@@ -6,8 +6,8 @@ import (
 	"flag"
 	"io"
 
-	"github.com/rprtr258/flatnotes/internal"
-	"github.com/rprtr258/flatnotes/internal/config"
+	"github.com/rprtr258/wildpaper/internal"
+	"github.com/rprtr258/wildpaper/internal/config"
 )
 
 func Check(ctx context.Context, args []string, out, stderr io.Writer) error {

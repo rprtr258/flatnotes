@@ -17,9 +17,9 @@
     "jsx": "preserve",
     "noEmit": true,
     "paths": {
-      "@/*": ["./flatnotes/src/*"]
+      "@/*": ["./frontend/src/*"]
     },
     "types": ["vite/client", "node", "bun"]
   },
-  "include": ["flatnotes/**/*.ts", "flatnotes/**/*.vue", "scripts/**/*.ts", "vite.config.ts"]
+  "include": ["frontend/**/*.ts", "frontend/**/*.vue", "scripts/**/*.ts", "vite.config.ts"]
 }

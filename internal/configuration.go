@@ -10,8 +10,8 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/rprtr258/flatnotes/internal/config"
-	"github.com/rprtr258/flatnotes/internal/query"
+	"github.com/rprtr258/wildpaper/internal/config"
+	"github.com/rprtr258/wildpaper/internal/query"
 )
 
 //go:embed config/index.md
@@ -87,11 +87,11 @@ func (app *App) systemNote(title string) (NoteContentResponseModel, error) {
 			return NoteContentResponseModel{}, err
 		}
 		defaults, _ := yaml.Marshal(config.Defaults())
-		content = "# Configuration\n\nFlatnotes works without a configuration file. A root [CONFIG.md](/note/CONFIG) lets you customize this workspace, for example by opening a dashboard at startup or showing line numbers.\n\n" +
+		content = "# Configuration\n\nWildPaper works without a configuration file. A root [CONFIG.md](/note/CONFIG) lets you customize this workspace, for example by opening a dashboard at startup or showing line numbers.\n\n" +
 			"## Example\n\nA block like this opens the Projects/Overview note at startup. All other settings keep their defaults.\n\n```yaml config\nui:\n  home: Projects/Overview\n```\n\n" +
 			"Only top-level `yaml config` blocks affect settings. Regular Markdown between blocks can explain your choices. Later blocks override earlier values, replacing lists in full. Removing an override restores its default.\n\n" +
 			"Valid edits save automatically. An underline marks an invalid setting, and the previous configuration stays active. [Active settings](/note/.meta/CONFIG.resolved) shows the result with links to your overrides.\n\n" +
-			"## Defaults\n\n```yaml\n" + string(defaults) + "```\n\n## Schema\n\nThe schema describes accepted keys and values. Flatnotes uses it for suggestions in the editor. It is also available as [JSON](/api/config/schema).\n\n```yaml\n" + string(schema) + "```\n"
+			"## Defaults\n\n```yaml\n" + string(defaults) + "```\n\n## Schema\n\nThe schema describes accepted keys and values. WildPaper uses it for suggestions in the editor. It is also available as [JSON](/api/config/schema).\n\n```yaml\n" + string(schema) + "```\n"
 	case ".meta/CONFIG.resolved":
 		state := app.Configuration()
 		var settings yaml.Node

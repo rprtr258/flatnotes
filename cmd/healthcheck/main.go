@@ -7,7 +7,7 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
-	"github.com/rprtr258/flatnotes/internal/cli"
+	"github.com/rprtr258/wildpaper/internal/cli"
 )
 
 func main() {

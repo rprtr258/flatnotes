@@ -136,7 +136,7 @@ watch(darkTheme, (value) => {
 });
 
 function updateDocumentTitle(suffix?: string): void {
-  window.document.title = (suffix !== undefined && suffix !== "" ? `${suffix} - ` : "") + "flatnotes";
+  window.document.title = (suffix !== undefined && suffix !== "" ? `${suffix} - ` : "") + "WildPaper";
 }
 
 function focusSearchInput(): void {

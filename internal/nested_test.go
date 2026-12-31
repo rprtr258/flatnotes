@@ -28,23 +28,23 @@ func TestNestedNotes(t *testing.T) {
 	app := use(New(dir))(t)
 
 	// create nested note
-	use(app.CreateNote("projects/flatnotes/ideas", "# ideas\n#tag"))(t)
-	require.FileExists(t, filepath.Join(dir, "projects", "flatnotes", "ideas.md"))
+	use(app.CreateNote("projects/wildpaper/ideas", "# ideas\n#tag"))(t)
+	require.FileExists(t, filepath.Join(dir, "projects", "wildpaper", "ideas.md"))
 
 	// it appears in getNotes (recursive)
 	notes := use(app.getNotes(nil))(t)
 	require.Len(t, notes, 1)
-	require.Equal(t, "projects/flatnotes/ideas", notes[0].Title)
+	require.Equal(t, "projects/wildpaper/ideas", notes[0].Title)
 
 	// read it back
-	got := use(app.GetNote("projects/flatnotes/ideas"))(t)
-	require.Equal(t, "projects/flatnotes/ideas", got.Title)
+	got := use(app.GetNote("projects/wildpaper/ideas"))(t)
+	require.Equal(t, "projects/wildpaper/ideas", got.Title)
 	require.Contains(t, got.Content, "ideas")
 
-	require.Contains(t, app.Notes, "projects/flatnotes/ideas")
+	require.Contains(t, app.Notes, "projects/wildpaper/ideas")
 
 	// rename across a new nested path
-	use(app.UpdateNote("projects/flatnotes/ideas", NotePatchModel{NewTitle: new("archive/old/ideas2")}))(t)
+	use(app.UpdateNote("projects/wildpaper/ideas", NotePatchModel{NewTitle: new("archive/old/ideas2")}))(t)
 	require.FileExists(t, filepath.Join(dir, "archive", "old", "ideas2.md"))
 	// old empty dirs cleaned up
 	require.NoDirExists(t, filepath.Join(dir, "projects"))

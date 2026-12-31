@@ -9,9 +9,9 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
-	"github.com/rprtr258/flatnotes/internal/cli"
-	"github.com/rprtr258/flatnotes/internal/config"
-	"github.com/rprtr258/flatnotes/internal/infra"
+	"github.com/rprtr258/wildpaper/internal/cli"
+	"github.com/rprtr258/wildpaper/internal/config"
+	"github.com/rprtr258/wildpaper/internal/infra"
 )
 
 func run(ctx context.Context) error {

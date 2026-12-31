@@ -58,7 +58,7 @@ type SchemaNode struct {
 
 func Schema() *SchemaNode {
 	schema := describe(reflect.ValueOf(Defaults()), false)
-	schema.ID = "urn:flatnotes:config:1"
+	schema.ID = "urn:wildpaper:config:1"
 	return schema
 }
 

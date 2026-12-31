@@ -11,7 +11,7 @@ import (
 
 	"github.com/rprtr258/fun/set"
 
-	"github.com/rprtr258/flatnotes/internal/fts"
+	"github.com/rprtr258/wildpaper/internal/fts"
 )
 
 const _markdownExt = ".md"
@@ -90,7 +90,7 @@ func (n Note) save(previous *Note, content *string) (time.Time, error) {
 		}
 	}
 	if content != nil {
-		tmp := filepath.Join(dir, ".flatnotes-"+rand.Text())
+		tmp := filepath.Join(dir, ".wildpaper-"+rand.Text())
 		mode := os.FileMode(0o666)
 		if previous != nil {
 			mode = info.Mode().Perm()

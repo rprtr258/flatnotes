@@ -6,8 +6,8 @@ import (
 
 	"github.com/gofiber/fiber/v2"
 
-	"github.com/rprtr258/flatnotes/internal"
-	"github.com/rprtr258/flatnotes/internal/query"
+	"github.com/rprtr258/wildpaper/internal"
+	"github.com/rprtr258/wildpaper/internal/query"
 )
 
 func registerProgramRoutes(fapp *fiber.App, app *internal.App) {
@@ -31,7 +31,7 @@ func registerProgramRoutes(fapp *fiber.App, app *internal.App) {
 			"incomplete":      s.Incomplete,
 			"unusedBytes":     unusedBytes,
 			"diagnostics":     s.Tables["diagnostics"],
-			"externalAllowed": state.Settings.Doctor.ExternalLinks && os.Getenv("FLATNOTES_ALLOW_EXTERNAL_CHECKS") == "1",
+			"externalAllowed": state.Settings.Doctor.ExternalLinks && os.Getenv("WILDPAPER_ALLOW_EXTERNAL_CHECKS") == "1",
 			"fallback":        state.Fallback,
 		})
 	}

@@ -1,4 +1,4 @@
-export FLATNOTES_PATH=data
+export WILDPAPER_PATH=data
 
 .PHONY: run
 run:

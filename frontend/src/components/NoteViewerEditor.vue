@@ -197,14 +197,14 @@ async function save(note: Note, title: string, content: string): Promise<boolean
     if (folderIndex(title) && title === note.title && content.trim() === "") {
       if (note.lastModified !== null) {
         await removeNote(title, revision);
-        window.dispatchEvent(new window.Event("flatnotes:saved"));
+        window.dispatchEvent(new window.Event("wildpaper:saved"));
       }
       revision = undefined;
       currentNote.value = new Note(title, null, content);
       return true;
     }
     const response = await saveNote(note.lastModified === null ? null : note.title, title, content);
-    window.dispatchEvent(new window.Event("flatnotes:saved"));
+    window.dispatchEvent(new window.Event("wildpaper:saved"));
     if (title === "CONFIG" || note.title === "CONFIG") void refreshConfig();
     // Only advance the saved snapshot. The user may still be typing.
     revision = response.revision;

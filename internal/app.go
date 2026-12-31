@@ -19,9 +19,9 @@ import (
 	"github.com/rprtr258/fun/set"
 	"github.com/rs/zerolog/log"
 
-	"github.com/rprtr258/flatnotes/internal/catalog"
-	"github.com/rprtr258/flatnotes/internal/config"
-	"github.com/rprtr258/flatnotes/internal/fts"
+	"github.com/rprtr258/wildpaper/internal/catalog"
+	"github.com/rprtr258/wildpaper/internal/config"
+	"github.com/rprtr258/wildpaper/internal/fts"
 )
 
 var (

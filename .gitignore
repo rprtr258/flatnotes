@@ -5,5 +5,5 @@ notes/
 main
 profile.out
 .cache/
-flatnotes/dist/
+frontend/dist/
 /coverage.html

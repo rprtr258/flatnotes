@@ -218,7 +218,7 @@ const loader = ViewPlugin.fromClass(class {
   timer?: number;
   generation = 0;
   constructor(readonly view: EditorView) {
-    window.addEventListener("flatnotes:saved",this.refresh);
+    window.addEventListener("wildpaper:saved",this.refresh);
     window.addEventListener("focus",this.refresh);
     this.refresh();
   }
@@ -256,7 +256,7 @@ const loader = ViewPlugin.fromClass(class {
   destroy() {
     this.generation++;
     window.clearTimeout(this.timer);
-    window.removeEventListener("flatnotes:saved",this.refresh);
+    window.removeEventListener("wildpaper:saved",this.refresh);
     window.removeEventListener("focus",this.refresh);
   }
 });

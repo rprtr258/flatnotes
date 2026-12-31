@@ -1,4 +1,4 @@
-# Flatnotes guide
+# WildPaper guide
 
 ## Folders and index.md
 

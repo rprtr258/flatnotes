@@ -1,6 +1,6 @@
 services:
-  flatnotes:
-    image: ghcr.io/rprtr258/flatnotes:latest
+  wildpaper:
+    image: ghcr.io/rprtr258/wildpaper:latest
     volumes:
       - "./data:/data"
     ports:

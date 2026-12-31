@@ -23,7 +23,7 @@ export async function refreshConfig() {
 }
 
 export const configDraft = [
-  "# Flatnotes settings",
+  "# WildPaper settings",
   "",
   "[Configuration reference](/note/.meta/docs/CONFIG) · [Active settings](/note/.meta/CONFIG.resolved)",
   "",
