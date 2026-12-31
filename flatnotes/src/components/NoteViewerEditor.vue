@@ -5,6 +5,7 @@ import {eventBus} from "../eventBus";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import MarkdownEditor from "../editor/MarkdownEditor.vue";
 import Icon from "../ui/Icon.vue";
+import {removeNote, saveNote} from "../notes";
 import {Note} from "../classes";
 import api, { ApiError } from "../api";
 import {toast} from "../composables/useToast";
@@ -36,7 +37,7 @@ async function loadNote(title: string, stale: () => boolean): Promise<NoteConten
     if (stale() || !props.openFolder || !(error instanceof ApiError && error.status === 404)) throw error;
   }
   try {
-    return await api<NoteContentResponseModel>("/api/notes", { body: { title, content: "" } });
+    return await saveNote(null, title, "");
   } catch (error) {
     // Another tab may have created the index since the initial lookup.
     if (!(error instanceof ApiError && error.status === 409)) throw error;
@@ -91,11 +92,7 @@ function scheduleSave(): void {
 
 async function save(note: Note, title: string, content: string): Promise<boolean> {
   try {
-    const response = note.lastModified == null
-      ? await api<NoteContentResponseModel>("/api/notes", { body: { title, content } })
-      : await api<NoteContentResponseModel>(`/api/notes/${encodeURIComponent(note.title)}`, {
-          method: "PATCH", body: { newTitle: title, newContent: content },
-        });
+    const response = await saveNote(note.lastModified == null ? null : note.title, title, content);
     // Only advance the saved snapshot. The user may still be typing.
     currentNote.value = new Note(response.title, response.lastModified, response.content);
     if (titleInput.value.trim() === title) titleInput.value = response.title;
@@ -163,7 +160,7 @@ async function deleteNote(): Promise<void> {
   }
   deleting = true;
   try {
-    await api<void>(`/api/notes/${encodeURIComponent(note.title)}`, { method: "DELETE" });
+    await removeNote(note.title);
     emit("note-deleted");
     deleting = false;
     closeNote();
