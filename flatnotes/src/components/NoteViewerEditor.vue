@@ -179,7 +179,7 @@ onBeforeUnmount(() => {
 <template>
   <!-- Note -->
   <div
-    class="pb-4"
+    class="note-view pb-4"
     @dragover.capture="markdownEditor?.handleDrag($event)"
     @dragleave.capture="markdownEditor?.handleDrag($event)"
     @drop.capture="markdownEditor?.handleDrag($event)"
@@ -238,6 +238,7 @@ onBeforeUnmount(() => {
 <style lang="scss" scoped>
 @use "../colours";
 
+.note-view, .note { min-height: 0; }
 .title-input {
   border: none;
 
