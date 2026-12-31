@@ -1,10 +1,11 @@
 import {frontmatterBlock} from "./frontmatter.js";
-import {Facet, Extension, EditorState} from "@codemirror/state";
+import {Facet, Extension, EditorState, Prec} from "@codemirror/state";
 import {
   Decoration,
   EditorView,
   WidgetType,
   DecorationSet,
+  keymap,
 } from "@codemirror/view";
 import {syntaxTree} from "@codemirror/language";
 import {SyntaxNodeRef} from "@lezer/common";
@@ -78,6 +79,94 @@ function linkTextRange(
   }
   if (open === null || close === null || open >= close) return null;
   return {textFrom: open, textTo: close};
+}
+
+interface Footnote {
+  index: number,
+  title: string,
+  from: number,
+  references: number[],
+}
+
+function footnoteLink(view: EditorView, text: string, id: string, pos: number | null, label: string): HTMLAnchorElement {
+  const link = document.createElement("a");
+  link.href = "#" + id;
+  link.textContent = text;
+  link.setAttribute("aria-label", label);
+  link.onclick = event => {
+    event.preventDefault();
+    // CodeMirror only mounts the visible part of a long note.
+    const focusTarget = () => {
+      const target = view.contentDOM.querySelector<HTMLElement>("#" + id);
+      target?.focus({preventScroll: true});
+      target?.scrollIntoView({block: "center"});
+      return target;
+    };
+    if (focusTarget() === null) {
+      view.dispatch({effects: EditorView.scrollIntoView(pos ?? view.state.doc.length, {y: "center"})});
+      view.requestMeasure({read: () => null, write: focusTarget});
+    }
+  };
+  return link;
+}
+
+class FootnoteWidget extends WidgetType {
+  constructor(readonly index: number, readonly preview: string, readonly from: number) {
+    super();
+  }
+
+  eq(other: FootnoteWidget): boolean {
+    return this.index === other.index && this.preview === other.preview && this.from === other.from;
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const sup = document.createElement("sup");
+    sup.className = "sb-footnote";
+    sup.title = this.preview;
+    const link = footnoteLink(view, String(this.index), "fn-" + String(this.index), null, "Footnote " + String(this.index));
+    link.id = "fnref-" + String(this.from);
+    sup.append(link);
+    return sup;
+  }
+}
+
+class FootnoteSection extends WidgetType {
+  constructor(readonly notes: Footnote[]) {
+    super();
+  }
+
+  eq(other: FootnoteSection): boolean {
+    return JSON.stringify(this.notes) === JSON.stringify(other.notes);
+  }
+
+  toDOM(view: EditorView): HTMLElement {
+    const section = document.createElement("section");
+    section.className = "sb-footnotes";
+    section.setAttribute("aria-label", "Footnotes");
+    section.append(document.createElement("hr"));
+    for (const {index, title, references, from} of this.notes) {
+      const row = document.createElement("div");
+      row.id = "fn-" + String(index);
+      row.tabIndex = -1;
+      const number = document.createElement("sup");
+      number.textContent = String(index);
+      row.append(number, " " + title);
+      if (!view.state.readOnly) {
+        row.title = "Click to edit footnote";
+        row.onclick = event => {
+          if (event.defaultPrevented) return;
+          view.dispatch({selection: {anchor: from}, scrollIntoView: true});
+          view.focus();
+        };
+      }
+      for (const [i, pos] of references.entries()) {
+        const text = references.length === 1 ? "↩" : "↩" + String(i + 1);
+        row.append(" ", footnoteLink(view, text, "fnref-" + String(pos), pos, "Back to reference " + String(i + 1) + " for footnote " + String(index)));
+      }
+      section.append(row);
+    }
+    return section;
+  }
 }
 
 // Renders an inline <img> for an Image node.
@@ -207,8 +296,11 @@ function renderedLink(event: MouseEvent): HTMLAnchorElement | null {
 // Hides the surrounding markup of inline links, renders images inline, and
 // navigates (instead of placing the cursor) when a rendered link is clicked.
 export function linkPlugin(): Extension {
+  const hiddenDefinition = Decoration.replace({block: true});
   const decorationsField = decoratorStateField((state: EditorState): DecorationSet => {
     const decorations: { from: number, to: number, value: Decoration }[] = [];
+    const definitions = new Map<string, Footnote>();
+    const footnotes: {from: number, to: number, label: string, definition: boolean}[] = [];
     const noteTitle = state.facet(noteTitleFacet);
     const body = frontmatterBlock(state)?.body ?? 0;
     // Keep YAML values literal while the closing delimiter is being typed.
@@ -219,6 +311,32 @@ export function linkPlugin(): Extension {
         if (node.from < body) return;
         if (pending && (node.name === "Link" || node.name === "Image" || node.name === "URL")
           && /^\s*(?:-\s+)?[^:]+:(?:\s|$)/.test(state.doc.lineAt(node.from).text)) return false;
+        // A single-word definition parses as a LinkReference with a URL child.
+        if (node.name === "Link" || node.name === "LinkReference") {
+          const from = node.from;
+          const to = node.name === "Link" ? node.to : node.node.firstChild?.to ?? node.to;
+          // Lezer groups adjacent references as one reference-style link.
+          const match = /^\[\^([^\s[\]]+)\](?:\[\^([^\s[\]]+)\])?$/.exec(state.sliceDoc(from, to));
+          const label = match?.[1];
+          const adjacent = match?.[2];
+          if (label !== undefined && node.node.parent?.name !== "Image" &&
+            !(from > 0 && state.sliceDoc(from - 1, from) === "[" && state.sliceDoc(to, to + 1) === "]")) {
+            if (adjacent !== undefined) {
+              const split = from + label.length + 3;
+              footnotes.push({from, to: split, label, definition: false},
+                {from: split, to, label: adjacent, definition: false});
+              return false;
+            }
+            const line = state.doc.lineAt(from);
+            const definition = /^ {0,3}$/.test(state.sliceDoc(line.from, from)) &&
+              state.sliceDoc(to, to + 1) === ":";
+            if (definition && !definitions.has(label)) {
+              definitions.set(label, {from, references: [], index: definitions.size + 1, title: state.sliceDoc(to + 1, line.to).trim()});
+            }
+            footnotes.push({from, to, label, definition});
+            return false;
+          }
+        }
         if (node.name === "Image") {
           const img = resolveImage(state, node);
           if (img === null) return;
@@ -296,6 +414,29 @@ export function linkPlugin(): Extension {
         return false;
       },
     });
+    for (const {from, to, label, definition} of footnotes) {
+      const note = definitions.get(label);
+      if (note === undefined) continue;
+      if (definition) {
+        const line = state.doc.lineAt(from);
+        if (from === note.from && (state.readOnly || !isCursorInRange(state, line.from, line.to))) {
+          decorations.push({from: line.from, to: line.to, value: hiddenDefinition});
+        }
+        continue;
+      }
+      note.references.push(from);
+      if (!state.readOnly && isCursorInRange(state, from, to)) continue;
+      decorations.push({
+        from, to,
+        value: Decoration.replace({widget: new FootnoteWidget(note.index, note.title, from)}),
+      });
+    }
+    if (definitions.size > 0) {
+      decorations.push({
+        from: state.doc.length, to: state.doc.length,
+        value: Decoration.widget({widget: new FootnoteSection([...definitions.values()]), block: true, side: 1}),
+      });
+    }
     return Decoration.set(
       decorations.map((d) => d.value.range(d.from, d.to)),
       true,
@@ -314,5 +455,29 @@ export function linkPlugin(): Extension {
       return true;
     },
   });
-  return [decorationsField, clickHandler];
+  // Vertical motion skips block replacements. Enter the hidden source line
+  // so the selection reveals it, just as clicking the footer does.
+  function enterDefinition(view: EditorView, forward: boolean): boolean {
+    const {state} = view;
+    const cursor = state.selection.main;
+    if (state.readOnly || !cursor.empty || state.selection.ranges.length !== 1) return false;
+    const line = state.doc.lineAt(cursor.head);
+    const number = line.number + (forward ? 1 : -1);
+    if (number < 1 || number > state.doc.lines) return false;
+    const next = state.doc.line(number);
+    const iter = state.field(decorationsField).iter(next.from);
+    while (iter.value !== null && iter.from <= next.from && iter.value !== hiddenDefinition) iter.next();
+    if (iter.value !== hiddenDefinition || iter.from !== next.from) return false;
+    if (view.lineWrapping && view.moveToLineBoundary(cursor, forward, true).head !== (forward ? line.to : line.from)) {
+      return false;
+    }
+    const anchor = Math.min(next.from + cursor.head - line.from, next.to);
+    view.dispatch({selection: {anchor}, scrollIntoView: true, userEvent: "select"});
+    return true;
+  }
+  const arrows = Prec.high(keymap.of([
+    {key: "ArrowUp", run: view => enterDefinition(view, false)},
+    {key: "ArrowDown", run: view => enterDefinition(view, true)},
+  ]));
+  return [decorationsField, clickHandler, arrows];
 }

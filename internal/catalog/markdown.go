@@ -16,16 +16,23 @@ import (
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
 	ext "github.com/yuin/goldmark/extension/ast"
+	"github.com/yuin/goldmark/parser"
 	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 	"gopkg.in/yaml.v3"
 )
 
 var (
-	markdown    = goldmark.New(goldmark.WithExtensions(extension.GFM))
-	tagPattern  = regexp.MustCompile(`(?:^|\s)#([\p{L}\p{M}\p{N}_]+)`)
-	wikiPattern = regexp.MustCompile(`!?\[\[([^\[\]\n]+)\]\]`)
-	incomplete  = regexp.MustCompile(`\[[^\[\]\n]+\]\([^\n)]*$`)
-	delimiter   = regexp.MustCompile(`(?m)^---[ \t]*\r?$`)
+	// Keep every definition in source order. Goldmark's HTML transformer
+	// drops duplicate and unused definitions and sorts by first reference.
+	markdown = goldmark.New(goldmark.WithExtensions(extension.GFM), goldmark.WithParserOptions(
+		parser.WithBlockParsers(util.Prioritized(extension.NewFootnoteBlockParser(), 999)),
+	))
+	footnotePattern = regexp.MustCompile(`\[\^([^\[\]\s]+)\]`)
+	tagPattern      = regexp.MustCompile(`(?:^|\s)#([\p{L}\p{M}\p{N}_]+)`)
+	wikiPattern     = regexp.MustCompile(`!?\[\[([^\[\]\n]+)\]\]`)
+	incomplete      = regexp.MustCompile(`\[[^\[\]\n]+\]\([^\n)]*$`)
+	delimiter       = regexp.MustCompile(`(?m)^---[ \t]*\r?$`)
 )
 
 // Keep source offsets unchanged when stripping frontmatter.
@@ -158,6 +165,7 @@ func (s *Snapshot) parse(title string, src []byte, rev string) row {
 	// Only prose is eligible for wiki links, tags and lint heuristics.
 	prose := bytes.Repeat([]byte(" "), len(src))
 	tasks := []row{}
+	footnotes := make(map[string]bool)
 	_ = ast.Walk(markdown.Parser().Parse(text.NewReader(src)), func(node ast.Node, enter bool) (ast.WalkStatus, error) {
 		if !enter {
 			return ast.WalkContinue, nil
@@ -165,6 +173,12 @@ func (s *Snapshot) parse(title string, src []byte, rev string) row {
 		pos := node.Pos()
 		line := lineOf(starts, pos)
 		switch n := node.(type) {
+		case *ext.Footnote:
+			label := string(n.Ref)
+			if footnotes[label] {
+				s.AddDiagnostic("error", "duplicate-footnote", name, line, utf8.RuneCount(src[starts[line-1]:pos])+1, "Duplicate footnote definition [^"+label+"]", label)
+			}
+			footnotes[label] = true
 		case *ast.CodeSpan:
 			return ast.WalkSkipChildren, nil
 		case *ast.Text:
@@ -206,6 +220,15 @@ func (s *Snapshot) parse(title string, src []byte, rev string) row {
 			end = starts[i+1]
 		}
 		line := prose[start:end]
+		for _, match := range footnotePattern.FindAllSubmatchIndex(line, -1) {
+			label := string(line[match[2]:match[3]])
+			escaped := match[0] > 0 && line[match[0]-1] == '\\'
+			wiki := match[0] > 0 && line[match[0]-1] == '[' && match[1] < len(line) && line[match[1]] == ']'
+			if footnotes[label] || escaped || wiki {
+				continue
+			}
+			s.AddDiagnostic("error", "missing-footnote", name, i+1, utf8.RuneCount(line[:match[0]])+1, "Missing footnote definition [^"+label+"]", label)
+		}
 		for _, match := range wikiPattern.FindAllSubmatchIndex(line, -1) {
 			if match[0] > 0 && line[match[0]-1] == '\\' {
 				continue

@@ -1,6 +1,5 @@
 import {
   StateField,
-  Extension,
   EditorState,
 } from "@codemirror/state";
 import {EditorView, Decoration, DecorationSet} from "@codemirror/view";
@@ -13,7 +12,7 @@ export const invisibleDecoration = Decoration.replace({});
 // selection changes, and provides those decorations to the view.
 export function decoratorStateField(
   create: (state: EditorState) => DecorationSet,
-): Extension {
+): StateField<DecorationSet> {
   return StateField.define<DecorationSet>({
     create,
     update(value, tr) {

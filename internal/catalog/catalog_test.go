@@ -140,3 +140,39 @@ func TestLinkPaths(t *testing.T) {
 		}
 	}
 }
+
+func TestFootnotes(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, "Note.md", "Text.[^1] More.[^2]\n\n[^1]: Short\n\n[^2]: A #source tag.")
+	var c Cache
+	s, err := c.Scan(dir)
+	require.NoError(t, err)
+	require.Empty(t, s.Tables["links"])
+	require.Empty(t, s.Tables["diagnostics"])
+	require.Equal(t, []string{"source"}, s.Tables["notes"][0]["tags"])
+}
+
+func TestFootnoteDiagnostics(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, "Note.md", "é [^missing] [^a] [^a] `[^code]` \\[^escaped]\n\n[^a]: first\n[^a]: second\n\n```\n[^a]: example\n```")
+	var c Cache
+	s, err := c.Scan(dir)
+	require.NoError(t, err)
+	diagnostics := s.Tables["diagnostics"]
+	require.Len(t, diagnostics, 2)
+	for _, d := range diagnostics {
+		switch d["rule"] {
+		case "duplicate-footnote":
+			require.Equal(t, 4, d["line"])
+			require.Equal(t, "a", d["target"])
+		case "missing-footnote":
+			require.Equal(t, 1, d["line"])
+			require.Equal(t, 3, d["column"])
+			require.Equal(t, "missing", d["target"])
+		default:
+			t.Fatalf("unexpected diagnostic: %v", d)
+		}
+	}
+}

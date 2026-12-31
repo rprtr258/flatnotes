@@ -149,3 +149,24 @@
   .sb-table th { background:var(--colour-background-elevated); }
   .sb-image { border-radius:5px; }
 }
+
+.sb-footnote {
+  color: var(--colour-brand);
+  font-size: 0.75em;
+  vertical-align: super;
+  line-height: 0;
+}
+
+.sb-footnotes {
+  padding: 1em 0;
+  font-size: 0.9em;
+  hr { border: 0; border-top: 1px solid var(--colour-border); }
+  > div { padding: 0.25em 0; }
+}
+.sb-footnotes a, .sb-footnote a {
+  color: var(--colour-brand);
+  text-decoration: underline;
+}
+.sb-footnotes > div:focus, .sb-footnote a:focus {
+  background: var(--colour-background-highlight);
+}
