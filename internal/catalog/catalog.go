@@ -21,7 +21,7 @@ type row = map[string]any
 type Snapshot struct {
 	Tables     map[string][]row
 	Queries    []Block
-	incomplete bool
+	Incomplete bool
 	anchors    map[string]map[string]bool
 }
 
@@ -133,6 +133,6 @@ func (c *Cache) Scan(dir string) (*Snapshot, error) {
 }
 
 func (s *Snapshot) unreadable(name string) {
-	s.incomplete = true
+	s.Incomplete = true
 	s.AddDiagnostic("error", "unreadable", name, 0, 0, "Cannot read this path", "")
 }

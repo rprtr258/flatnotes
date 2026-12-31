@@ -21,7 +21,15 @@ func registerProgramRoutes(fapp *fiber.App, app *internal.App) {
 		}
 		c.Set("Cache-Control", "no-store")
 		state := app.Configuration()
+		var unusedBytes int64
+		for _, file := range s.Tables["files"] {
+			if file["references"] == 0 {
+				unusedBytes += file["size"].(int64)
+			}
+		}
 		return c.JSON(fiber.Map{
+			"incomplete":      s.Incomplete,
+			"unusedBytes":     unusedBytes,
 			"diagnostics":     s.Tables["diagnostics"],
 			"externalAllowed": state.Settings.Doctor.ExternalLinks && os.Getenv("FLATNOTES_ALLOW_EXTERNAL_CHECKS") == "1",
 			"fallback":        state.Fallback,

@@ -63,8 +63,8 @@ func (s *Snapshot) Doctor() string {
 	}
 	fmt.Fprintf(&b, "**DOCTOR.md**\n\n%s · %d notes · %d files · %d links\n\n", time.Now().UTC().Format(time.RFC3339), len(s.Tables["notes"]), len(s.Tables["files"]), len(s.Tables["links"]))
 	fmt.Fprintf(&b, "%d errors · %d warnings · %d info\n\n", counts["error"], counts["warning"], counts["info"])
-	if s.incomplete {
-		b.WriteString("Incomplete scan. Orphan and unused results may be inaccurate.\n\n")
+	if s.Incomplete {
+		b.WriteString("Incomplete scan. Unused file results may be inaccurate.\n\n")
 	}
 	var rules []string
 	for _, level := range []string{"error", "warning", "info"} {
