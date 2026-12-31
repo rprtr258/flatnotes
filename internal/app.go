@@ -37,9 +37,9 @@ var (
 
 // isValidTitle reports whether title is a valid (possibly nested) note
 // title. The '/' separator is allowed for nesting. Backslash, control chars,
-// path-traversal ("..") and empty path segments are rejected.
+// dot-prefixed and empty path segments are rejected.
 func isValidTitle(title string) bool {
-	if isSystemTitle(title) || strings.TrimSpace(title) == "" || strings.IndexFunc(title, unicode.IsControl) >= 0 {
+	if strings.TrimSpace(title) == "" || strings.IndexFunc(title, unicode.IsControl) >= 0 {
 		return false
 	}
 	const _invalidChars = `<>:"\|?*` + "\n\r\t"
@@ -47,7 +47,7 @@ func isValidTitle(title string) bool {
 		return false
 	}
 	for _, part := range strings.Split(title, "/") {
-		if part == "" || part == ".." || part == "." {
+		if part == "" || strings.HasPrefix(part, ".") {
 			return false
 		}
 	}

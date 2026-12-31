@@ -69,8 +69,10 @@ function buildTree(titles: string[]): TreeNode[] {
 // ancestor directory is expanded.
 const rows = computed<FlatRow[]>(() => {
   if (notes.value === null) return [];
-  const titles = new Set(notes.value.map(n => n.title));
-  for (const note of systemNotes) titles.add(note.title);
+  const titles = new Set([
+    ...notes.value.map(n => n.title),
+    ...systemNotes.map(n => n.title),
+  ]);
   const tree = buildTree([...titles]);
   const out: FlatRow[] = [];
   const walk = (nodes: TreeNode[], depth: number, ancestorsExpanded: boolean): void => {

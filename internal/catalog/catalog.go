@@ -76,6 +76,12 @@ func (c *Cache) Scan(dir string) (*Snapshot, error) {
 			}
 			return nil
 		}
+		if name != "." && strings.HasPrefix(d.Name(), ".") {
+			if d.IsDir() {
+				return fs.SkipDir
+			}
+			return nil
+		}
 		if !d.Type().IsRegular() {
 			return nil
 		}

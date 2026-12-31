@@ -56,6 +56,20 @@ func TestCatalog(t *testing.T) {
 	require.Equal(t, fresh.Tables, s.Tables)
 }
 
+func TestHiddenEntries(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	write(t, dir, ".git/config", "private")
+	write(t, dir, "work/.pi/log.md", "#hidden")
+	write(t, dir, "work/.draft.md", "#hidden")
+	write(t, dir, "assets/.secret", "private")
+	s, err := Scan(dir)
+	require.NoError(t, err)
+	require.Empty(t, s.Tables["notes"])
+	require.Empty(t, s.Tables["files"])
+	require.Empty(t, s.Tables["diagnostics"])
+}
+
 func TestLint(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()

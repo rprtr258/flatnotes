@@ -1,6 +1,7 @@
 package internal
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -14,12 +15,28 @@ func TestIsValidTitle(t *testing.T) {
 	}
 	for _, title := range []string{
 		"../etc",
+		".draft",
+		"work/.pi/log",
 		"a//b",
 		"/leading",
 		`back\slash`,
 	} {
 		require.False(t, isValidTitle(title))
 	}
+}
+
+func TestHiddenNotes(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, "work/.jj"), 0o700))
+	for _, name := range []string{".draft.md", "work/.jj/log.md", "work/v1.2.md"} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("needle"), 0o600))
+	}
+	app := use(New(dir))(t)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "work/.later.md"), []byte("needle"), 0o600))
+	results := use(app.Search("needle", SortScore, OrderNone, 0))(t)
+	require.Len(t, results, 1)
+	require.Equal(t, "work/v1.2", results[0].Title)
 }
 
 func TestNestedNotes(t *testing.T) {
