@@ -21,7 +21,6 @@ withDefaults(
 defineEmits<{
   toggleExplorer: [];
   toggleTheme: [];
-  search: [];
 }>();
 
 const azHref = computed(() => {
@@ -100,17 +99,6 @@ function navigate(href: string, event?: Event): void {
         >
         <Icon name="check2-square" />
       </a>
-
-      <!-- Search -->
-      <button
-        type="button"
-        id="search-button"
-        class="bttn"
-        @click="$emit('search')"
-        v-tooltip="'Search (Keyboard Shortcut: /)'"
-      >
-        <Icon name="search" />
-      </button>
     </div>
   </div>
 </template>
@@ -121,7 +109,7 @@ function navigate(href: string, event?: Event): void {
   transform: none;
 }
 
-#search-button.fn-tooltip-visible::after {
+:last-child.bttn.fn-tooltip-visible::after {
   left: auto;
   right: 0;
   transform: none;

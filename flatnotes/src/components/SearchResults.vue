@@ -4,14 +4,13 @@ import * as constants from "../constants";
 import * as helpers from "../helpers";
 import {eventBus} from "../eventBus";
 import LoadingIndicator from "./LoadingIndicator.vue";
-import SearchInput from "./SearchInput.vue";
 import Icon from "../ui/Icon.vue";
 import {vTooltip} from "../ui/tooltip";
 import {SearchResult} from "../classes";
 import api from "../api";
 import type {SearchResultModel} from "../types";
 
-const props = defineProps<{ searchTerm: string | null }>();
+const props = defineProps<{ searchTerm: string | null; modal?: boolean }>();
 
 const searchFailed = ref(false);
 const searchFailedMessage = ref("Failed to load Search Results");
@@ -47,11 +46,11 @@ const resultsGrouped = computed<ResultGroup[]>(() => {
 });
 
 watch(sortBy, (value) => {
-  helpers.setSearchParam(constants.params.sortBy, String(value));
+  if (!props.modal) helpers.setSearchParam(constants.params.sortBy, String(value));
 });
 
 watch(showHighlights, (value) => {
-  helpers.setSearchParam(constants.params.showHighlights, String(value));
+  if (!props.modal) helpers.setSearchParam(constants.params.showHighlights, String(value));
 });
 
 watch(
@@ -60,16 +59,18 @@ watch(
     let stale = false;
     onCleanup(() => { stale = true; });
 
-    const sort = helpers.getSearchParam(constants.params.sortBy);
-    sortBy.value = sortOptions.find(option => String(option) === sort) ?? constants.searchSortOptions.score;
-    showHighlights.value = helpers.getSearchParamBool(constants.params.showHighlights) ?? true;
+    if (!props.modal) {
+      const sort = helpers.getSearchParam(constants.params.sortBy);
+      sortBy.value = sortOptions.find(option => String(option) === sort) ?? constants.searchSortOptions.score;
+      showHighlights.value = helpers.getSearchParamBool(constants.params.showHighlights) ?? true;
+    }
     searchResults.value = null;
     searchFailed.value = false;
     searchFailedIcon.value = null;
     searchFailedMessage.value = "Failed to load Search Results";
 
     try {
-      const response = await api<SearchResultModel[]>("/api/search", { params: { term: term ?? "" } });
+      const response = await api<SearchResultModel[]>("/api/search", { params: { term: term || "*" } });
       if (stale) return;
       searchResults.value = response.map(item => new SearchResult(item));
       if (!response.length) {
@@ -144,9 +145,6 @@ function openNote(href: string, event?: Event): void {
 
 <template>
   <div class="mb-4">
-    <!-- Input -->
-    <SearchInput :initial-value="searchTerm ?? undefined" class="mb-1" />
-
     <!-- Searching -->
     <div
       v-if="searchResults == null || searchResults.length === 0"

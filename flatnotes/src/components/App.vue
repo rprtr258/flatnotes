@@ -34,6 +34,7 @@ const noteTitle = ref<string | null>(null);
 const openFolder = ref(false);
 const searchTerm = ref<string | null>(null);
 const darkTheme = ref(false);
+const modalTerm = ref("");
 const searchModalOpen = ref(false);
 const openModalOpen = ref(false);
 
@@ -166,11 +167,22 @@ function noteDeletedToast(): void {
   toast("Note deleted ✓", { variant: "success" });
 }
 
+function search(term: string) {
+  if (currentView.value === views.search) {
+    helpers.setSearchParam(constants.params.searchTerm, term);
+    activeURL = location.href;
+    searchTerm.value = term;
+  } else if (term) {
+    navigate(`${constants.basePaths.search}?${constants.params.searchTerm}=${encodeURIComponent(term)}`);
+  }
+}
+
 function openSearch(): void {
   if (([views.home, views.search] as number[]).includes(currentView.value)) {
     focusSearchInput();
     eventBus.emit("highlight-search-input");
   } else {
+    modalTerm.value = "";
     searchModalOpen.value = true;
   }
 }
@@ -198,7 +210,7 @@ eventBus.on("navigate", (payload) => navigate(payload.href, payload.event));
 eventBus.on("unhandled-server-error", (payload) => unhandledServerErrorToast(payload.error));
 eventBus.on("update-note-title", (payload) => updateNoteTitle(payload.title));
 
-Mousetrap.bind("ctrl+shift+f", () => {
+Mousetrap.bind("ctrl+/", () => {
   openSearch();
   return false;
 });
@@ -232,7 +244,7 @@ onUnmounted(() => {
   eventBus.off("navigate");
   eventBus.off("unhandled-server-error");
   eventBus.off("update-note-title");
-  Mousetrap.unbind("ctrl+shift+f");
+  Mousetrap.unbind("ctrl+/");
   Mousetrap.unbind("ctrl+k");
 });
 </script>
@@ -241,7 +253,8 @@ onUnmounted(() => {
   <div class="d-flex flex-column h-100">
     <!-- Search Modal -->
     <Modal v-model="searchModalOpen" :hide-header="true" :hide-footer="true">
-      <SearchInput />
+      <SearchInput :initial-value="modalTerm" @search="modalTerm = $event" @submit="search" />
+      <SearchResults :search-term="modalTerm" modal class="mt-2 overflow-auto" style="max-height: 60vh" />
     </Modal>
 
     <!-- Open Modal (Ctrl+K) -->
@@ -255,7 +268,6 @@ onUnmounted(() => {
       @toggle-explorer="explorerVisible = !explorerVisible"
       :dark-theme="darkTheme"
       @toggle-theme="toggleTheme()"
-      @search="openSearch()"
     ></NavBar>
 
     <!-- Main layout: sidebar + content -->
@@ -286,24 +298,24 @@ onUnmounted(() => {
         />
       </aside>
       <div class="main-content d-flex flex-column flex-grow-1">
-        <!-- Home -->
         <div
-          v-if="currentView === views.home"
-          class="home-view align-self-center d-flex flex-column justify-content-center align-items-center flex-grow-1 w-100"
+          v-if="currentView === views.home || currentView === views.search"
+          class="d-flex flex-column flex-grow-1"
+          :class="currentView === views.home
+            ? 'home-view align-self-center justify-content-center align-items-center w-100'
+            : 'search-results-view'"
         >
-          <Logo class="mb-3" />
-          <SearchInput :initial-value="searchTerm ?? undefined" class="search-input mb-4" />
-          <div>
+          <Logo v-if="currentView === views.home" class="mb-3" />
+          <SearchInput
+            :initial-value="searchTerm ?? undefined"
+            :class="currentView === views.home ? 'search-input mb-4' : 'mb-1'"
+            @search="search"
+            @submit="search"
+          />
+          <div v-if="currentView === views.home">
             <RecentlyModified class="recently-modified" :max-notes="5" />
           </div>
-        </div>
-
-        <!-- Search Results -->
-        <div
-          v-if="currentView === views.search"
-          class="flex-grow-1 search-results-view d-flex flex-column"
-        >
-          <SearchResults :search-term="searchTerm" class="flex-grow-1" />
+          <SearchResults v-else :search-term="searchTerm" class="flex-grow-1" />
         </div>
 
         <!-- Todos -->
