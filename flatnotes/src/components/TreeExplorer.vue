@@ -164,7 +164,7 @@ onUnmounted(() => eventBus.off("note-list-changed", getNotes));
   <div class="tree-explorer d-flex flex-column h-100">
     <div class="tree-body flex-grow-1 overflow-auto">
       <LoadingIndicator
-        v-if="notes == null"
+        v-if="notes === null"
         :failed="loadingFailed"
         :show-loader="false"
         failed-message="Failed to load notes"

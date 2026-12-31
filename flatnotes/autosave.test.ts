@@ -21,6 +21,9 @@ beforeEach(async () => {
   pending = Promise.withResolvers<Response>();
   mockFetch(async (path, options) => {
     if (typeof path !== "string") throw new Error("Expected a URL string");
+    if (path === "/api/config") return Response.json({
+      settings: {ui: {theme: "auto", home: ""}, editor: {lineNumbers: false}}, fallback: "",
+    });
     if (path.startsWith("/api/search") || path === "/api/tags") return Response.json([]);
     if (options?.method === "GET") return note(path.slice(path.lastIndexOf("/") + 1), "original");
     if (typeof options?.body !== "string") throw new Error("Expected a JSON body");
@@ -55,12 +58,17 @@ test("a delayed save cannot replace newer edits", async () => {
   edit("first");
   await Bun.sleep(1050);
   expect(writes).toHaveLength(1);
+  const remove = Array.from(document.querySelectorAll("button")).find(el => el.textContent.trim() === "Delete");
+  expect(remove?.disabled).toBe(true);
+  expect(document.querySelector("[aria-label=\"Saving\"]")).not.toBeNull();
   edit("second");
   const first = pending;
   pending = Promise.withResolvers<Response>();
   first.resolve(note("A", "first"));
   await settle();
-  expect(textarea().value).toBe("second");
+  expect(remove?.disabled).toBe(false);
+  expect(document.querySelector("[aria-label=\"Saving\"]")).toBeNull();
+  expect(document.querySelector("textarea")?.value).toBe("second");
   expect(window.onbeforeunload).toBeTruthy();
   await Bun.sleep(1050);
   expect(writes[1].body.newContent).toBe("second");
@@ -105,6 +113,9 @@ test("creating a note queues subsequent edits as a PATCH", async () => {
   eventBus.emit("navigate", {href: "/"});
   await settle();
   expect(writes[0].path).toBe("/api/notes");
+  const remove = Array.from(document.querySelectorAll("button")).find(el => el.textContent.trim() === "Delete");
+  expect(remove).toBeUndefined();
+  expect(document.querySelector("[aria-label=\"Saving\"]")).not.toBeNull();
   edit("second");
   const first = pending;
   pending = Promise.withResolvers<Response>();

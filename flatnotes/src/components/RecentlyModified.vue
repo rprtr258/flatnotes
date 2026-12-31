@@ -66,7 +66,7 @@ onMounted(() => {
 <template>
   <div class="justify-content-top">
     <!-- Loading -->
-    <div v-if="notes == null || notes.length == 0" class="h-100 d-flex flex-column justify-content-center">
+    <div v-if="notes === null || notes.length === 0" class="h-100 d-flex flex-column justify-content-center">
       <LoadingIndicator
         :failed="loadingFailed"
         :failed-message="loadingFailedMessage"
