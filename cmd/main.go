@@ -9,11 +9,20 @@ import (
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
+	"github.com/rprtr258/flatnotes/internal/cli"
 	"github.com/rprtr258/flatnotes/internal/config"
 	"github.com/rprtr258/flatnotes/internal/infra"
 )
 
 func run(ctx context.Context) error {
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "query":
+			return cli.Query(ctx, os.Args[2:], os.Stdout, os.Stderr)
+		case "check":
+			return cli.Check(ctx, os.Args[2:], os.Stdout, os.Stderr)
+		}
+	}
 	return infra.Run(ctx, config.New())
 }
 

@@ -1,36 +1,18 @@
 package main
 
 import (
-	"fmt"
+	"context"
 	"os"
 
 	"github.com/rs/zerolog"
 	"github.com/rs/zerolog/log"
 
-	"github.com/rprtr258/flatnotes/internal"
-	"github.com/rprtr258/flatnotes/internal/healthcheck"
+	"github.com/rprtr258/flatnotes/internal/cli"
 )
 
-func run(args []string) error {
-	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr})
-
-	if len(args) != 1 {
-		return fmt.Errorf("usage: check <dir>")
-	}
-	dir := args[0]
-
-	app, err := internal.New(dir)
-	if err != nil {
-		return fmt.Errorf("init app: %w", err)
-	}
-
-	defer app.Close()
-	healthcheck.Run(app)
-	return nil
-}
-
 func main() {
-	if err := run(os.Args[1:]); err != nil {
-		log.Fatal().Err(err).Msg("read config")
+	log.Logger = log.Output(zerolog.ConsoleWriter{Out: os.Stderr})
+	if err := cli.Check(context.Background(), os.Args[1:], os.Stdout, os.Stderr); err != nil {
+		log.Fatal().Err(err).Msg("check notes")
 	}
 }
