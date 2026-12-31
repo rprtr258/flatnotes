@@ -92,6 +92,8 @@ func (app *App) systemNote(title string) (NoteContentResponseModel, error) {
 			"Only top-level `yaml config` blocks affect settings. Regular Markdown between blocks can explain your choices. Later blocks override earlier values, replacing lists in full. Removing an override restores its default.\n\n" +
 			"Valid edits save automatically. An underline marks an invalid setting, and the previous configuration stays active. [Active settings](/note/.meta/CONFIG.resolved) shows the result with links to your overrides.\n\n" +
 			"## Defaults\n\n```yaml\n" + string(defaults) + "```\n\n## Schema\n\nThe schema describes accepted keys and values. WildPaper uses it for suggestions in the editor. It is also available as [JSON](/api/config/schema).\n\n```yaml\n" + string(schema) + "```\n"
+	case ".meta/docs/QUERY":
+		content = query.Docs
 	case ".meta/CONFIG.resolved":
 		state := app.Configuration()
 		var settings yaml.Node
@@ -119,8 +121,8 @@ func (app *App) systemNote(title string) (NoteContentResponseModel, error) {
 			return NoteContentResponseModel{}, err
 		}
 		content = snapshot.Doctor()
-	case ".meta/docs/QUERY":
-		content = query.Docs
+	case ".meta/TAGS":
+		return app.tagIndex(title)
 	default:
 		return NoteContentResponseModel{}, ErrNotFound
 	}

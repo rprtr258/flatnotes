@@ -14,6 +14,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/rprtr258/fun/set"
 )
 
 type row = map[string]any
@@ -22,7 +24,7 @@ type Snapshot struct {
 	Tables     map[string][]row
 	Queries    []Block
 	Incomplete bool
-	anchors    map[string]map[string]bool
+	anchors    map[string]set.Set[string]
 }
 
 type Block struct {
@@ -54,7 +56,7 @@ func (c *Cache) Scan(dir string) (*Snapshot, error) {
 		return nil, err
 	}
 	defer root.Close()
-	s := &Snapshot{Tables: map[string][]row{}, anchors: map[string]map[string]bool{}}
+	s := &Snapshot{Tables: map[string][]row{}, anchors: map[string]set.Set[string]{}}
 	for _, name := range []string{"notes", "tasks", "tags", "files", "links", "diagnostics"} {
 		s.Tables[name] = []row{}
 	}
@@ -102,7 +104,7 @@ func (c *Cache) Scan(dir string) (*Snapshot, error) {
 		revision := fmt.Sprintf("%x", sha256.Sum256(data))
 		e := c.entries[name]
 		if e.revision != revision {
-			parsed := &Snapshot{Tables: map[string][]row{}, anchors: map[string]map[string]bool{}}
+			parsed := &Snapshot{Tables: map[string][]row{}, anchors: map[string]set.Set[string]{}}
 			e = entry{revision, parsed.parse(title, data, revision), parsed}
 		}
 		next[name] = e

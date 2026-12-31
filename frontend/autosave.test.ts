@@ -24,6 +24,7 @@ beforeEach(async () => {
     if (path === "/api/config") return Response.json({
       settings: {ui: {theme: "auto", home: ""}, editor: {lineNumbers: false}}, fallback: "",
     });
+    if (path === "/api/query") return Response.json({groups: [], truncated: false});
     if (path.startsWith("/api/search") || path === "/api/tags") return Response.json([]);
     if (options?.method === "GET") return note(path.slice(path.lastIndexOf("/") + 1), "original");
     if (typeof options?.body !== "string") throw new Error("Expected a JSON body");
@@ -197,6 +198,7 @@ test("folder index stays virtual until edited and becomes a draft again when cle
   let exists = false;
   mockFetch(async (path,options) => {
     if (typeof path !== "string") throw new Error("Expected a URL string");
+    if (path === "/api/query") return Response.json({groups: [], truncated: false});
     if (path.startsWith("/api/search")) {
       return Response.json([{title:"Books/Dune"}, ...(exists ? [{title:"Books/index"}] : [])]);
     }

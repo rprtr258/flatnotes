@@ -88,7 +88,17 @@ function jumpToLocation() {
   const slug = (text: string) => text.toLowerCase().replace(/\s/g, "-").replace(/[^\p{L}\p{N}_-]/gu, "");
   let target: string;
   try {
-    target = slug(decodeURIComponent(location.hash.slice(1)));
+    const fragment = decodeURIComponent(location.hash.slice(1));
+    if (props.noteTitle === ".meta/TAGS") {
+      const doc = view.state.doc;
+      for (let i = 1; i <= doc.lines; i++) {
+        if (doc.line(i).text === "# " + fragment) {
+          jumpToLine(i);
+          return;
+        }
+      }
+    }
+    target = slug(fragment);
   } catch {
     return;
   }

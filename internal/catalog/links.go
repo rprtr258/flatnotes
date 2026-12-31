@@ -60,14 +60,14 @@ func (s *Snapshot) resolve(files map[string]row) {
 			continue
 		case "system":
 			switch to {
-			case ".meta/DOCTOR", ".meta/docs/index", ".meta/docs/QUERY", ".meta/docs/CONFIG", ".meta/CONFIG.resolved":
+			case ".meta/TAGS", ".meta/DOCTOR", ".meta/docs/index", ".meta/docs/QUERY", ".meta/docs/CONFIG", ".meta/CONFIG.resolved":
 			default:
 				rule, message = "broken-note", "Unknown system page"
 			}
 		case "note":
 			if headings, ok := s.anchors[to]; !ok {
 				rule, message = "broken-note", "Note not found"
-			} else if frag, ok := r["fragment"].(string); ok && !headings[slug(frag)] {
+			} else if frag, ok := r["fragment"].(string); ok && !headings.Contains(slug(frag)) {
 				rule, message = "broken-anchor", "Heading not found"
 			}
 		case "file":
