@@ -158,3 +158,17 @@ func TestContentOnlyUpdateRefreshesIndex(t *testing.T) {
 	require.Empty(t, searchNotes(t, a, "before"))
 	require.Len(t, searchNotes(t, a, "after"), 1)
 }
+
+func TestSearchWordPrefixes(t *testing.T) {
+	t.Parallel()
+	a := useApp(t)
+	useNote(t, a, "Aboba", "aboba running")
+	useNote(t, a, "Other", "caboba")
+	for _, query := range []string{"abob", "ABOBA", "runn", "run"} {
+		hits := searchNotes(t, a, query)
+		require.Len(t, hits, 1, query)
+		require.Equal(t, "Aboba", hits[0].Title)
+		require.NotNil(t, hits[0].ContentHighlights)
+	}
+	require.NotNil(t, searchNotes(t, a, "abob")[0].TitleHighlights)
+}
