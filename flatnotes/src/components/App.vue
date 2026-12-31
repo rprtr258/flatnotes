@@ -94,7 +94,7 @@ async function navigate(href: string, event?: Event, pop = false): Promise<void>
   const id = ++navigation;
   const saved = !editor.value || await editor.value.flush();
   if (id !== navigation) return;
-  if (!saved) {
+  if (!saved && (editor.value?.deleting || !window.confirm("Your changes couldn’t be saved. Leave and discard them?"))) {
     if (pop) history.pushState(null, "", activeURL);
     return;
   }
