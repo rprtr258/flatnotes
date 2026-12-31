@@ -1,3 +1,4 @@
+import {frontmatterBlock} from "./frontmatter.js";
 import {Extension, EditorState} from "@codemirror/state";
 import {
   Decoration,
@@ -45,8 +46,11 @@ class TaskCheckboxWidget extends WidgetType {
 export function taskPlugin(): Extension {
   return decoratorStateField((state: EditorState): DecorationSet => {
     const decorations: { from: number, to: number, value: Decoration }[] = [];
+    const body = frontmatterBlock(state)?.body ?? 0;
     syntaxTree(state).iterate({
+      from: body,
       enter(node) {
+        if (node.from < body) return;
         if (node.name !== "TaskMarker") return;
         if (isCursorInRange(state, node.from, node.to)) return;
         const marker = state.sliceDoc(node.from, node.to);

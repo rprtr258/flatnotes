@@ -13,6 +13,7 @@ import {toasts, removeToast} from "../composables/useToast.js";
         @click="removeToast(t.id)"
       >
         {{ t.message }}
+        <button v-if="t.undo" class="bttn" @click="t.undo()">Undo</button>
       </div>
     </div>
   </Teleport>
@@ -37,21 +38,13 @@ import {toasts, removeToast} from "../composables/useToast.js";
   max-width: 350px;
   padding: 0.75rem 1rem;
   border-radius: 0.25rem;
-  color: #fff;
-  cursor: pointer;
-  box-shadow: 0 0 10px var(--colour-shadow);
-  text-align: right;
+  background:var(--colour-background-elevated);
+  border:1px solid var(--colour-border);
+  color:var(--colour-text);
+  cursor:pointer;
+  box-shadow:0 6px 24px #0003;
+  text-align:center;
+  button { color:var(--colour-brand); margin-left:12px; }
 }
-
-.fn-toast-default {
-  background-color: var(--colour-text);
-}
-
-.fn-toast-danger {
-  background-color: #dc3545;
-}
-
-.fn-toast-success {
-  background-color: #28a745;
-}
+.fn-toast-danger { color:var(--colour-danger); }
 </style>

@@ -11,7 +11,7 @@ import {
 } from "@codemirror/view";
 import {autocompletion} from "@codemirror/autocomplete";
 import {setDiagnostics} from "@codemirror/lint";
-import {history, defaultKeymap, historyKeymap} from "@codemirror/commands";
+import {history, defaultKeymap, historyKeymap, toggleComment} from "@codemirror/commands";
 import {searchKeymap} from "@codemirror/search";
 import {
   ensureSyntaxTree,
@@ -26,6 +26,7 @@ import {configuration, Issue} from "../config.js";
 import {configCompletions} from "./plugins/config.js";
 import {noteTitleFacet} from "./plugins/link.js";
 import {configSources} from "./plugins/configSources.js";
+import {frontmatter} from "./plugins/frontmatter.js";
 import {cleanPlugins} from "./clean.js";
 import api from "../api.js";
 import {toast} from "../composables/useToast.js";
@@ -46,7 +47,7 @@ const emit = defineEmits<{ change: [], upload: [] }>();
 // defaultHighlightStyle is light-only and goes near-invisible on dark).
 const highlightStyle = HighlightStyle.define([
   {tag: tags.link, color: "var(--colour-brand)", textDecoration: "underline"},
-  {tag: tags.heading, fontWeight: "bold", textDecoration: "underline"},
+  {tag: tags.heading, fontWeight: "bold"},
   {tag: tags.strong, fontWeight: "bold"},
   {tag: tags.emphasis, fontStyle: "italic"},
   {tag: tags.strikethrough, textDecoration: "line-through"},
@@ -190,6 +191,7 @@ onMounted(() => {
   view = new EditorView({
     state: EditorState.create({
       doc: props.initialValue ?? "",
+      selection: {anchor:frontmatter((props.initialValue ?? "").replaceAll("\r\n","\n"))?.body ?? 0},
       extensions: [
         EditorState.readOnly.of(!!props.readOnly),
         EditorView.editable.of(!props.readOnly),
@@ -203,7 +205,7 @@ onMounted(() => {
         drawSelection(),
         highlightActiveLine(),
         history(),
-        keymap.of([...defaultKeymap, ...historyKeymap, ...searchKeymap]),
+        keymap.of([{key:"Alt-/", run:toggleComment}, ...defaultKeymap, ...historyKeymap, ...searchKeymap]),
         markdown({
           base: markdownLanguage,
           codeLanguages: languages,
@@ -257,7 +259,7 @@ function getContent(): string {
   return view?.state.doc.toString() ?? "";
 }
 
-defineExpose({getContent, jumpToLine, jumpToLocation, handleDrag, finishUploads, get uploading() { return pending.size > 0; }});
+defineExpose({getContent, focus: () => view?.focus(), jumpToLine, jumpToLocation, handleDrag, finishUploads, get uploading() { return pending.size > 0; }});
 </script>
 
 <template>

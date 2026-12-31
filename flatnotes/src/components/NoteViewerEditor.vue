@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import {computed, ref, watch, onBeforeUnmount} from "vue";
+import {computed, ref, watch, onBeforeUnmount, nextTick} from "vue";
 import * as constants from "../constants.js";
 import {eventBus} from "../eventBus.js";
+import NoteInspector from "./NoteInspector.vue";
 import Doctor from "./Doctor.vue";
 import {refreshConfig, configDraft, Issue} from "../config.js";
 import {localIssues} from "../editor/plugins/config.js";
@@ -15,12 +16,43 @@ import {toast} from "../composables/useToast.js";
 import {msgBoxConfirm} from "../composables/useModal.js";
 import {NoteContentResponseModel} from "../types.js";
 
-const props = defineProps<{ titleToLoad?: string | null }>();
-const emit = defineEmits<{ "note-deleted": [] }>();
+const props = defineProps<{ titleToLoad?: string | null, showInspector?: boolean, actionsTarget?: HTMLElement | null }>();
+const emit = defineEmits<{ "note-deleted": [title:string, content:string], jump: [] }>();
 
 const currentNote = ref<Note | null>(null);
 const titleInput = ref("");
 const initialContent = ref("");
+const liveContent = ref("");
+const titleField = ref<HTMLInputElement | null>(null);
+const editingTitle = ref(false);
+let previewTimer: number | undefined;
+
+function startTitleEdit() {
+  if (readOnly.value) return;
+  editingTitle.value = true;
+  nextTick(() => {
+    const field = titleField.value;
+    if (field !== null) field.setSelectionRange(field.value.lastIndexOf("/") + 1, field.value.length);
+  });
+}
+
+function updateTitle(event: Event) {
+  titleInput.value = (event.target as HTMLInputElement).value;
+  scheduleSave();
+}
+
+function updateContent() {
+  scheduleSave();
+  window.clearTimeout(previewTimer);
+  previewTimer = window.setTimeout(() => {
+    liveContent.value = markdownEditor.value?.getContent() ?? initialContent.value;
+  }, 160);
+}
+
+function jump(line:number) {
+  markdownEditor.value?.jumpToLine(line);
+  emit("jump");
+}
 const editorKey = ref(0);
 const noteLoadFailed = ref(false);
 const noteLoadFailedIcon = ref<string | null>(null);
@@ -28,6 +60,8 @@ const noteLoadFailedMessage = ref("Failed to load Note");
 const markdownEditor = ref<{
   getContent(): string,
   jumpToLocation(): void,
+  jumpToLine(line:number): void,
+  focus(): void,
   handleDrag(event: DragEvent): void,
   finishUploads(): Promise<void>,
   readonly uploading: boolean,
@@ -91,6 +125,8 @@ watch(() => props.titleToLoad, async (title, _, onCleanup) => {
   const load = {stale: false};
   onCleanup(() => { load.stale = true; });
   currentNote.value = null;
+  editingTitle.value = false;
+  window.clearTimeout(previewTimer);
   window.clearTimeout(checkTimer);
   window.clearTimeout(timer);
   window.onbeforeunload = null;
@@ -112,7 +148,16 @@ watch(() => props.titleToLoad, async (title, _, onCleanup) => {
       : new Note(title ?? "", null, title === "CONFIG" ? configDraft : "");
     titleInput.value = currentNote.value.title;
     initialContent.value = currentNote.value.content ?? "";
+    liveContent.value = initialContent.value;
     editorKey.value++;
+    if (title === null) {
+      const prefix = new URLSearchParams(location.search).get("folder") ?? "";
+      if (prefix.endsWith("/") && !prefix.startsWith(".meta/")) {
+        currentNote.value.title = prefix;
+        titleInput.value = prefix;
+      }
+      nextTick(() => titleField.value?.focus());
+    }
     if (configMode.value) scheduleCheck(initialContent.value);
   } catch (error) {
     if (load.stale) return;
@@ -197,7 +242,7 @@ async function flush(leaving = true): Promise<boolean> {
   while (inFlight !== null || dirty()) {
     if (inFlight === null) {
       const title = titleInput.value.trim();
-      if (title === "") {
+      if (title === "" || title.endsWith("/")) {
         if (leaving) toast("Give the note a title to save it.", {variant: "danger"});
         return false;
       }
@@ -235,29 +280,35 @@ async function deleteNote(): Promise<void> {
   window.clearTimeout(timer);
   if (inFlight !== null) await inFlight;
   const note = currentNote.value;
-  if (note === null) return;
+  if (note === null || note.lastModified === null) return;
   if (!await msgBoxConfirm(`Delete the note '${note.title}'?`, {
-    title: "Confirm Deletion", okVariant: "danger",
+    title: "Delete note?", okVariant: "danger",
   })) {
     if (dirty()) scheduleSave();
     return;
   }
+  if (currentNote.value !== note) return;
   deleting = true;
   try {
-    await removeNote(note.title);
+    const content = markdownEditor.value?.getContent() ?? note.content ?? "";
+    await removeNote(note.title, revision);
     if (note.title === "CONFIG") await refreshConfig();
-    emit("note-deleted");
+    emit("note-deleted",note.title,content);
     deleting = false;
     closeNote();
   } catch (error) {
     deleting = false;
-    eventBus.emit("unhandled-server-error", {error});
+    if (dirty()) scheduleSave();
+    if (error instanceof ApiError && error.status === 412) {
+      toast("The note changed on disk. Reload before deleting.", {variant:"danger"});
+    } else eventBus.emit("unhandled-server-error", {error});
   }
 }
 
 onBeforeUnmount(() => {
   ++version;
   window.clearTimeout(checkTimer);
+  window.clearTimeout(previewTimer);
   window.removeEventListener("keydown",handleShortcut);
   window.clearTimeout(timer);
   window.onbeforeunload = null;
@@ -267,14 +318,14 @@ onBeforeUnmount(() => {
 <template>
   <!-- Note -->
   <div
-    class="note-view pb-4"
+    class="note-view d-flex"
     @dragover.capture="markdownEditor?.handleDrag($event)"
     @dragleave.capture="markdownEditor?.handleDrag($event)"
     @drop.capture="markdownEditor?.handleDrag($event)"
   >
     <!-- Loading -->
-    <Doctor v-if="titleToLoad === '.meta/DOCTOR'" />
-    <div v-else-if="currentNote === null" class="h-100 d-flex flex-column justify-content-center">
+    <Doctor class="overflow-auto p-3 flex-grow-1" v-if="titleToLoad === '.meta/DOCTOR'" />
+    <div v-else-if="currentNote === null" class="h-100 d-flex flex-column justify-content-center flex-grow-1">
       <LoadingIndicator
         :failed="noteLoadFailed"
         :failed-icon="noteLoadFailedIcon ?? undefined"
@@ -282,22 +333,14 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <!-- Loaded -->
-    <div v-else class="d-flex flex-column h-100">
-      <!-- Buttons -->
-      <div class="d-flex justify-content-between flex-wrap align-items-end mb-3">
-        <!-- Title -->
-        <input
-          type="text"
-          class="h2 title-input flex-grow-1"
-          v-model="titleInput"
-          :readonly="readOnly"
-          placeholder="Title"
-          @input="scheduleSave"
-        />
-
-        <!-- Buttons -->
-        <div class="d-flex align-items-center gap-2">
+    <template v-else>
+      <div class="paper d-flex flex-column flex-grow-1">
+        <input ref="titleField" type="text" class="title-input"
+          :value="editingTitle ? titleInput : titleInput.slice(titleInput.lastIndexOf('/') + 1)"
+          :readonly="readOnly" placeholder="Untitled" aria-label="Note title"
+          @focus="startTitleEdit" @blur="editingTitle = false"
+          @keydown.enter.prevent="markdownEditor?.focus()" @input="updateTitle" />
+        <Teleport :to="actionsTarget ?? 'body'" :disabled="!actionsTarget">
           <span v-if="configMode && issues.length" class="config-error" role="img"
             aria-label="Invalid configuration" :title="issues[0].message">
             <Icon name="exclamation-circle-fill" />
@@ -307,30 +350,30 @@ onBeforeUnmount(() => {
           <button
             v-if="!readOnly && currentNote.lastModified != null"
             type="button"
-            class="bttn"
+            class="bttn remove" title="Delete note" aria-label="Delete note"
             :disabled="saving"
             @click="deleteNote"
           >
-            <Icon name="trash" /> Delete
+            <Icon name="trash3" /> <span class="d-none d-md-inline">Delete</span>
           </button>
+        </Teleport>
+
+        <div class="note flex-grow-1">
+          <MarkdownEditor
+            :key="editorKey"
+            :read-only="readOnly"
+            :config-mode="configMode"
+            :issues="configMode ? issues : undefined"
+            :initial-value="initialContent"
+            :note-title="currentNote?.title ?? ''"
+            ref="markdownEditor"
+            @change="updateContent"
+            @upload="scheduleSave"
+          />
         </div>
       </div>
-
-      <!-- Editor -->
-      <div class="note flex-grow-1">
-        <MarkdownEditor
-          :key="editorKey"
-          :read-only="readOnly"
-          :config-mode="configMode"
-          :issues="configMode ? issues : undefined"
-          :initial-value="initialContent"
-          :note-title="currentNote?.title ?? ''"
-          ref="markdownEditor"
-          @change="scheduleSave"
-          @upload="scheduleSave"
-        />
-      </div>
-    </div>
+      <NoteInspector v-show="showInspector" :key="editorKey" :note="currentNote" :content="liveContent" @jump="jump" />
+    </template>
   </div>
 </template>
 
@@ -347,17 +390,25 @@ onBeforeUnmount(() => {
   animation: spin .75s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
-.note-view, .note { min-height: 0; }
+.note-view, .paper, .note { min-height:0; min-width:0; }
+.paper { padding:11px 18px 0; }
 .title-input {
-  border: none;
-
-  // Override user agent styling
-  background-color: transparent;
-  color: var(--colour-text);
-  padding: 0;
-
-  &:focus {
-    outline: none;
-  }
+  width:100%;
+  background:transparent;
+  border:none;
+  color:var(--colour-text);
+  padding:0;
+  font:650 27px/1.32 system-ui;
+  letter-spacing:-.7px;
+  margin-bottom:8px;
+  &:focus { outline:none; box-shadow:0 1px var(--colour-border); }
+}
+.remove {
+  padding:4px 8px; color:var(--colour-danger);
+  &:hover { background:#fa627821; }
+}
+@media (max-width:850px) {
+  .paper { padding:10px 12px 0; }
+  .title-input { font-size:23px; }
 }
 </style>

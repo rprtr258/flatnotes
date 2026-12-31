@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import {computed, ref} from "vue";
 import Modal from "../ui/Modal.vue";
-import Icon from "../ui/Icon.vue";
+import SearchIcon from "../ui/SearchIcon.vue";
+import SearchKeys from "./SearchKeys.vue";
 import SearchInput from "./SearchInput.vue";
 import {useNoteSearch, useResultSelection} from "../composables/useNoteSearch.js";
 import {Note} from "../classes.js";
@@ -15,11 +16,13 @@ const emit = defineEmits<{
 }>();
 
 const term = ref("");
-const {results: matches, failed} = useNoteSearch(() => term.value, 50);
+const {results: matches, failed} = useNoteSearch(() => "*");
 const results = computed(() => {
   const filter = term.value.toLowerCase().trim().replace(/\.md$/, "");
   const shortcuts = systemNotes.filter(note => note.title.toLowerCase().includes(filter));
-  const ordinary = (matches.value ?? []).filter(match => !shortcuts.some(s => s.title === match.title));
+  const ordinary = (matches.value ?? []).filter(match =>
+    match.title.toLowerCase().includes(filter) && !shortcuts.some(s => s.title === match.title),
+  ).slice(0, 50);
   if (matches.value === null && shortcuts.length === 0) return null;
   return filter !== "" ? [...shortcuts, ...ordinary] : [...ordinary, ...shortcuts];
 });
@@ -32,18 +35,18 @@ function openNote(note: Note) {
 </script>
 
 <template>
-  <Modal
+  <Modal finder="file"
     :model-value="props.modelValue"
     :hide-header="true"
     :hide-footer="true"
     @update:model-value="emit('update:modelValue', $event)"
   >
     <div ref="container" class="open-modal">
-      <div class="open-modal-input-row">
-        <Icon name="search" />
+      <div class="finder-input">
+        <SearchIcon file />
         <SearchInput
           compact
-          placeholder="Open a note…"
+          placeholder="Open file by name or path…"
           :initial-value="term"
           @search="term = $event"
           @move="move"
@@ -58,57 +61,42 @@ function openNote(note: Note) {
           @click="openNote(result)"
           @mousemove="select(result)"
         >
-          {{ result.title }}
+          <span>{{ result.name }}</span>
+          <small>{{ result.folder }}</small>
+          <time v-if="result.lastModified !== null">{{ result.lastModifiedAsString }}</time>
         </li>
       </ul>
       <div v-else-if="results" class="open-modal-empty">{{ failed ? "Search failed" : "No notes found" }}</div>
     </div>
+    <SearchKeys :count="results?.length" />
   </Modal>
 </template>
 
 <style lang="scss" scoped>
 @use "../colours";
 
-.open-modal {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.open-modal-input-row {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  border-bottom: 1px solid var(--colour-border);
-  padding-bottom: 0.5rem;
-
-  :deep(svg), :deep(.bi) {
-    color: var(--colour-text-muted);
-    flex-shrink: 0;
-  }
-}
-
 .open-modal-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  max-height: 300px;
-  overflow-y: auto;
+  list-style:none;
+  padding:6px 8px;
+  margin:0;
+  max-height:51vh;
+  overflow:auto;
 
   li {
-    padding: 0.4rem 0.5rem;
-    border-radius: 0.25rem;
-    cursor: pointer;
-    color: var(--colour-text);
-
-    &.selected {
-      background-color: var(--colour-background-highlight);
-    }
+    display:grid;
+    grid-template-columns:1.15fr 1fr 132px;
+    gap:10px;
+    padding:7px 10px;
+    align-items:center;
+    border-radius:5px;
+    cursor:pointer;
+    span, small { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+    small, time { font-size:12px; color:var(--colour-text-muted); }
+    &.selected { background:var(--colour-background-highlight); color:var(--colour-brand); }
   }
 }
-
-.open-modal-empty {
-  color: var(--colour-text-muted);
-  padding: 0.25rem 0.5rem;
+.open-modal-empty { padding:22px; color:var(--colour-text-muted); }
+@media (max-width:560px) {
+  .open-modal-list li { grid-template-columns:1fr 1fr; time { display:none; } }
 }
 </style>

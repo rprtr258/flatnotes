@@ -4,7 +4,7 @@ import {SearchResult} from "../classes.js";
 import {eventBus} from "../eventBus.js";
 import {SearchResultModel} from "../types.js";
 
-export function useNoteSearch(term: () => string | null, limit?: number) {
+export function useNoteSearch(term: () => string | null) {
   const results = ref<SearchResult[] | null>(null);
   const failed = ref(false);
 
@@ -16,8 +16,7 @@ export function useNoteSearch(term: () => string | null, limit?: number) {
     try {
       const response = await api<SearchResultModel[]>("/api/search", {params: {term: value === null || value === "" ? "*" : value}});
       if (request.stale) return;
-      const matches = limit === undefined ? response : response.slice(0, limit);
-      results.value = matches.map(item => new SearchResult(item));
+      results.value = response.map(item => new SearchResult(item));
     } catch (error) {
       if (request.stale) return;
       failed.value = true;

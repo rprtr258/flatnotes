@@ -46,7 +46,7 @@ const {selected, select, move, openSelected} = useResultSelection(
   orderedResults, result => openNote(result.href),
 );
 
-defineExpose({move, openSelected});
+defineExpose({move, openSelected, count: computed(() => searchResults.value?.length)});
 
 watch(sortBy, (value) => {
   if (!props.modal) helpers.setSearchParam(constants.params.sortBy, String(value));
@@ -125,7 +125,7 @@ function openNote(href: string, event?: Event): void {
 </script>
 
 <template>
-  <div ref="container" class="mb-4">
+  <div ref="container" :class="{finder: modal}">
     <!-- Searching -->
     <div
       v-if="searchResults === null || searchResults.length === 0"
@@ -139,7 +139,7 @@ function openNote(href: string, event?: Event): void {
     </div>
     <div v-else>
       <!-- Controls -->
-      <div class="mb-3">
+      <div v-if="!modal" class="mb-2">
         <select v-model="sortBy" class="bttn sort-select">
           <option v-for="option in sortOptions" :key="option" :value="option" class="p-0">
             Order: {{ sortLabels[option] }}
@@ -168,7 +168,7 @@ function openNote(href: string, event?: Event): void {
           v-for="result in group.searchResults"
           :key="result.title"
           class="bttn result"
-          :class="{ selected: result === selected, 'mb-3': searchResultsIncludeHighlights && showHighlights }"
+          :class="{ selected: result === selected }"
           @mousemove="select(result)"
         >
           <a :href="result.href" @click.prevent="openNote(result.href, $event)">
@@ -211,41 +211,18 @@ function openNote(href: string, event?: Event): void {
   margin-bottom: 8px;
 }
 
-.result.bttn.selected {
-  background-color: var(--colour-background-highlight);
+.finder { max-height:51vh; overflow:auto; padding:6px 8px; }
+.result {
+  padding:0;
+  border-bottom:1px solid var(--colour-border);
+  border-radius:0;
+  a { display:block; padding:10px 12px; text-decoration:none; overflow-wrap:anywhere; }
+  p { margin:0; }
+  &.selected { background-color:var(--colour-background-highlight); }
 }
-
-.result p {
-  margin: 0;
-}
-
-.result-title {
-  color: var(--colour-text);
-}
-
-.last-modified {
-  color: var(--colour-text);
-  font-size: 12px;
-}
-
-.result-contents {
-  color: var(--colour-text);
-}
-</style>
-
-<style lang="scss">
-@use "../colours";
-
-.match {
-  font-weight: bold;
-  color: var(--colour-brand);
-}
-
-.tag {
-  color: white;
-  font-size: 14px;
-  background-color: var(--colour-brand);
-  padding: 2px 6px;
-  border-radius: 4px;
-}
+.finder .result { border:0; border-radius:5px; }
+.result-title { font-weight:600; }
+.last-modified { color:var(--colour-text-muted); font-size:12px; flex:none; margin-left:8px; }
+.result-contents { color:var(--colour-text-muted); }
+:deep(.match) { font-weight:600; color:var(--colour-brand); background:var(--colour-background-highlight); }
 </style>

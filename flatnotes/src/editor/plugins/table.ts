@@ -1,3 +1,4 @@
+import {frontmatterBlock} from "./frontmatter.js";
 import {Extension, EditorState} from "@codemirror/state";
 import {Decoration, DecorationSet, WidgetType} from "@codemirror/view";
 import {syntaxTree} from "@codemirror/language";
@@ -62,8 +63,11 @@ class TableWidget extends WidgetType {
 export function tablePlugin(): Extension {
   return decoratorStateField((state: EditorState): DecorationSet => {
     const decorations: { from: number, to: number, value: Decoration }[] = [];
+    const body = frontmatterBlock(state)?.body ?? 0;
     syntaxTree(state).iterate({
+      from: body,
       enter(node) {
+        if (node.from < body) return;
         if (node.name !== "Table") return;
         if (isCursorInRange(state, node.from, node.to)) return;
         decorations.push({

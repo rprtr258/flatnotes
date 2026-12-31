@@ -1,12 +1,10 @@
 @use "./colours";
 
-@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap");
-
 body {
   background-color: var(--colour-background);
   color: var(--colour-text);
-  font-family: "Inter", sans-serif;
-  font-weight: 500;
+  font: 14px/1.5 system-ui, sans-serif;
+  letter-spacing: -.12px;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -27,8 +25,9 @@ a {
 
 .bttn {
   border: 0;
-  background-color: var(--colour-background);
-  border-radius: 4px;
+  background: transparent;
+  text-decoration: none;
+  border-radius: 5px;
   padding: 4px 10px;
   color: var(--colour-text);
 
@@ -37,13 +36,10 @@ a {
   }
 
   &:hover {
-    background-color: var(--colour-background-tint);
+    background-color: var(--colour-background-highlight);
     cursor: pointer;
-    color: inherit;
+    color: var(--colour-brand);
   }
-}
-.dark-theme .bttn:hover {
-  background-color: var(--colour-background-elevated);
 }
 
 // Tooltip (custom, CSS-driven; toggled by the v-tooltip directive)
@@ -82,4 +78,34 @@ mark {
   color: inherit;
   padding: 0 2px;
   border-radius: 2px;
+}
+
+kbd {
+  background: var(--colour-background-elevated);
+  border: 1px solid var(--colour-border);
+  border-radius: 4px;
+  color: var(--colour-text-muted);
+  font: 11px monospace;
+  padding: 2px 5px;
+  white-space: nowrap;
+}
+.bi { flex-shrink: 0; }
+.tag {
+  display: inline-block;
+  background: var(--colour-background-highlight);
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+}
+
+.finder-input {
+  display:flex;
+  align-items:center;
+  height:50px;
+  border-bottom:1px solid var(--colour-border);
+  padding:0 16px;
+  gap:11px;
+  font-size:15px;
+  svg { color:var(--colour-brand); flex:none; }
 }

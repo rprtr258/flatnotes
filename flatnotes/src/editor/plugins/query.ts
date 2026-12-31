@@ -1,3 +1,4 @@
+import {frontmatterBlock} from "./frontmatter.js";
 import {EditorState, StateEffect, StateField, Extension} from "@codemirror/state";
 import {Decoration, EditorView, ViewPlugin, WidgetType, ViewUpdate} from "@codemirror/view";
 import {syntaxTree} from "@codemirror/language";
@@ -22,8 +23,9 @@ type Block = {from: number, to: number, text: string, start: number};
 export function queryBlocks(state: EditorState): Block[] {
   const blocks: Block[] = [];
   if (state.readOnly || state.facet(noteTitleFacet).startsWith(".meta/")) return blocks;
+  const body = frontmatterBlock(state)?.body ?? 0;
   for (let node = syntaxTree(state).topNode.firstChild; node !== null; node = node.nextSibling) {
-    if (node.name !== "FencedCode") continue;
+    if (node.from < body || node.name !== "FencedCode") continue;
     const info = node.getChild("CodeInfo");
     if (info === null || state.sliceDoc(info.from,info.to).trim() !== "query") continue;
     const start = state.doc.lineAt(node.from).to + 1;
@@ -205,7 +207,7 @@ const results = StateField.define<Map<string,Outcome>>({
     return Decoration.set(queryBlocks(state).flatMap(b => {
       const outcome = data.get(b.text);
       // Position zero is the initial selection when opening a dashboard.
-      const atStart = b.from === 0 && state.selection.main.to === 0;
+      const atStart = b.from === (frontmatterBlock(state)?.body ?? 0) && state.selection.main.to === b.from;
       if (outcome === undefined || (!atStart && isCursorInRange(state,b.from,b.to))) return [];
       return [Decoration.replace({block:true,widget:new QueryWidget(b,outcome)}).range(b.from,b.to)];
     }));

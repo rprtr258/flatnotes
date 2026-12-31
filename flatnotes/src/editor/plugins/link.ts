@@ -1,3 +1,4 @@
+import {frontmatterBlock} from "./frontmatter.js";
 import {Facet, Extension, EditorState} from "@codemirror/state";
 import {
   Decoration,
@@ -220,8 +221,15 @@ export function linkPlugin(): Extension {
   const decorationsField = decoratorStateField((state: EditorState): DecorationSet => {
     const decorations: { from: number, to: number, value: Decoration }[] = [];
     const noteTitle = state.facet(noteTitleFacet);
+    const body = frontmatterBlock(state)?.body ?? 0;
+    // Keep YAML values literal while the closing delimiter is being typed.
+    const pending = body === 0 && /^---[ \t]*$/.test(state.doc.line(1).text);
     syntaxTree(state).iterate({
+      from: body,
       enter(node) {
+        if (node.from < body) return;
+        if (pending && (node.name === "Link" || node.name === "Image" || node.name === "URL")
+          && /^\s*(?:-\s+)?[^:]+:(?:\s|$)/.test(state.doc.lineAt(node.from).text)) return false;
         if (node.name === "Image") {
           const img = resolveImage(state, node);
           if (img === null) return;

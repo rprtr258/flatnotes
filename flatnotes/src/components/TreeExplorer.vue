@@ -161,7 +161,7 @@ onUnmounted(() => eventBus.off("note-list-changed", getNotes));
 </script>
 
 <template>
-  <div class="tree-explorer d-flex flex-column h-100">
+  <div class="tree-explorer d-flex flex-column flex-grow-1">
     <div class="tree-body flex-grow-1 overflow-auto">
       <LoadingIndicator
         v-if="notes === null"
@@ -214,24 +214,24 @@ onUnmounted(() => eventBus.off("note-list-changed", getNotes));
 
 .empty {
   color: var(--colour-text-muted);
-  font-size: 0.9rem;
+  font-size: 13px;
 }
 
 .tree-row {
   display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
+  gap: 7px;
+  padding: 3px 8px;
   cursor: pointer;
   border-radius: 4px;
   white-space: nowrap;
-  font-size: 0.9rem;
+  font-size: 13px;
   color: var(--colour-text);
   text-decoration: none;
 
   .caret {
     display: flex;
-    padding: 0;
+    font-size: 10px; padding: 0;
     border: 0;
     background: transparent;
     color: inherit;
@@ -244,12 +244,12 @@ onUnmounted(() => eventBus.off("note-list-changed", getNotes));
   }
 
   &:hover {
-    background-color: var(--colour-background-tint);
+    background-color: var(--colour-background-highlight);
   }
 
   &.active {
     background-color: var(--colour-background-highlight);
-    font-weight: 600;
+    color: var(--colour-brand); font-weight: 500;
   }
 }
 </style>

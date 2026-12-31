@@ -1,44 +1,54 @@
-import {Extension, EditorState} from "@codemirror/state";
-import {Decoration, DecorationSet, WidgetType} from "@codemirror/view";
-import {decoratorStateField, isCursorInRange} from "../util.js";
+import {EditorState, Extension, Prec, StateField} from "@codemirror/state";
+import {Decoration, keymap} from "@codemirror/view";
+import {decoratorStateField} from "../util.js";
 
-// @lezer/markdown has no frontmatter grammar node, so the block is detected
-// manually: a leading block at offset 0 delimited by "---" lines.
-
-// A muted, monospace block widget rendering the raw frontmatter source.
-class FrontmatterWidget extends WidgetType {
-  constructor(readonly source: string) {
-    super();
-  }
-
-  eq(other: FrontmatterWidget): boolean {
-    return this.source === other.source;
-  }
-
-  toDOM(): HTMLElement {
-    const div = document.createElement("div");
-    div.className = "sb-frontmatter";
-    div.textContent = this.source;
-    return div;
-  }
+export function frontmatter(source: string) {
+  if (!source.startsWith("---")) return null;
+  const match = /^---[ \t]*\r?\n([\s\S]*?)^---[ \t]*\r?$/m.exec(source);
+  if (match?.index !== 0) return null;
+  const end = match[0].length;
+  return {yaml: match[1], end, body: Math.min(end + 1, source.length)};
 }
 
-// Renders a leading YAML frontmatter block as a muted widget when the cursor
-// is outside it. Honours the cursor-adjacency rule: raw markdown is shown
-// when the cursor is inside the block.
+function detect(state: EditorState) {
+  if (state.doc.sliceString(0, 3) !== "---") return null;
+  return frontmatter(state.doc.toString());
+}
+
+const matterField = StateField.define<ReturnType<typeof frontmatter>>({
+  create:detect,
+  update: (value,tr) => tr.docChanged ? detect(tr.state) : value,
+});
+
+export function frontmatterBlock(state: EditorState) {
+  const value = state.field(matterField,false);
+  return value === undefined ? detect(state) : value;
+}
+
 export function frontmatterPlugin(): Extension {
-  return decoratorStateField((state: EditorState): DecorationSet => {
-    const doc = state.doc.toString();
-    const match = /^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/.exec(doc);
-    if (match === null) return Decoration.none;
-    const from = 0;
-    const to = match[0].length;
-    if (isCursorInRange(state, from, to)) return Decoration.none;
-    return Decoration.set([
-      Decoration.replace({
-        widget: new FrontmatterWidget(match[0]),
-        block: true,
-      }).range(from, to),
-    ]);
-  });
+  return [
+    matterField,
+    decoratorStateField(state => {
+      const matter = frontmatterBlock(state);
+      if (matter === null) return Decoration.none;
+      if (state.selection.ranges.some(range => range.from <= matter.end)) {
+        const lines = [];
+        for (let i = 1; i <= state.doc.lineAt(matter.end).number; i++) {
+          lines.push(Decoration.line({class:"sb-frontmatter"}).range(state.doc.line(i).from));
+        }
+        return Decoration.set(lines);
+      }
+      return Decoration.set([Decoration.replace({block:true}).range(0, matter.body)]);
+    }),
+    Prec.high(keymap.of([{
+      key: "ArrowUp",
+      run(view) {
+        const matter = frontmatterBlock(view.state);
+        const cursor = view.state.selection.main;
+        if (matter === null || !cursor.empty || cursor.head !== matter.body || matter.end === matter.body) return false;
+        view.dispatch({selection:{anchor:matter.end}, scrollIntoView:true});
+        return true;
+      },
+    }])),
+  ];
 }

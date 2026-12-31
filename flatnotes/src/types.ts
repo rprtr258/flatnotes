@@ -14,6 +14,7 @@ export type SearchResultModel = {
   lastModified: number,
   titleHighlights: string | null,
   contentHighlights: string | null,
+  tags?: string[],
   tagMatches: string[] | null,
 };
 

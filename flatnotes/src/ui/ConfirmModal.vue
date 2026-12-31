@@ -15,7 +15,7 @@ function onCancel(): void {
   <Modal
     :model-value="confirmState.open"
     :title="confirmState.title"
-    :ok-title="'OK'"
+    :ok-title="confirmState.okVariant === 'danger' ? 'Delete' : 'OK'"
     :ok-variant="confirmState.okVariant"
     @ok="onOk"
     @cancel="onCancel"

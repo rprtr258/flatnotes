@@ -265,6 +265,7 @@ type SearchResultModel struct {
 	TitleHighlights   *string  `json:"titleHighlights"`
 	ContentHighlights *string  `json:"contentHighlights"`
 	TagMatches        []string `json:"tagMatches"`
+	Tags              []string `json:"tags,omitempty"`
 }
 
 // Search the index for the given term.
@@ -337,6 +338,7 @@ func (app *App) Search(
 			TitleHighlights:   toOption(highlight(doc.Title, hit.Terms)),
 			ContentHighlights: toOption(highlight(doc.Content, hit.Terms)),
 			TagMatches:        hit.Tags,
+			Tags:              slices.Sorted(doc.Tags.All),
 		}
 	}, hits...), nil
 }

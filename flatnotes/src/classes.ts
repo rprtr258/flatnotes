@@ -13,6 +13,9 @@ export class Note {
     this.content = content;
   }
 
+  get name(): string { return this.title.slice(this.title.lastIndexOf("/") + 1); }
+  get folder(): string { return this.title.slice(0, Math.max(0, this.title.lastIndexOf("/"))); }
+
   get href(): string {
     return `${basePaths.note}/${this.title.split("/").map(encodeURIComponent).join("/")}`;
   }
@@ -22,7 +25,7 @@ export class Note {
   }
 
   get lastModifiedAsString(): string {
-    return this.lastModifiedAsDate.toLocaleString();
+    return this.lastModifiedAsDate.toLocaleString("en-GB", {day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"});
   }
 }
 
@@ -30,6 +33,7 @@ export class SearchResult extends Note {
   score: number;
   titleHighlights: string | null;
   contentHighlights: string | null;
+  tags: string[];
   tagMatches: string[] | null;
 
   constructor(searchResult: SearchResultModel) {
@@ -37,6 +41,7 @@ export class SearchResult extends Note {
     this.score = searchResult.score;
     this.titleHighlights = searchResult.titleHighlights;
     this.contentHighlights = searchResult.contentHighlights;
+    this.tags = searchResult.tags ?? [];
     this.tagMatches = searchResult.tagMatches;
   }
 

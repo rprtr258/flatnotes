@@ -1,11 +1,13 @@
 <script setup lang="ts">
 import {computed, ref, watch, onMounted, onUnmounted, nextTick} from "vue";
-import Mousetrap from "mousetrap";
 
 import {configuration, refreshConfig} from "../config.js";
 import NavBar from "./NavBar.vue";
+import {saveNote} from "../notes.js";
 import {Note} from "../classes.js";
-import Logo from "./Logo.vue";
+import Icon from "../ui/Icon.vue";
+import SearchIcon from "../ui/SearchIcon.vue";
+import SearchKeys from "./SearchKeys.vue";
 import SearchInput from "./SearchInput.vue";
 import OpenModal from "./OpenModal.vue";
 import SearchResults from "./SearchResults.vue";
@@ -31,6 +33,7 @@ const views = {
 } as const;
 
 const currentView = ref<number>(views.home);
+const actionsTarget = ref<HTMLElement | null>(null);
 const noteTitle = ref<string | null>(null);
 const searchTerm = ref<string | null>(null);
 const darkTheme = ref(false);
@@ -43,15 +46,48 @@ const openModalOpen = ref(false);
 const explorerVisible = ref(localStorage.getItem("explorerVisible") !== "false");
 watch(explorerVisible, visible => localStorage.setItem("explorerVisible", String(visible)));
 
+const mobile = ref(window.innerWidth < 851);
+const mobileExplorer = ref(false);
+const mobileInspector = ref(false);
+const inspectorVisible = ref(localStorage.getItem("inspectorVisible") !== "false");
+const showExplorer = computed(() => mobile.value ? mobileExplorer.value : explorerVisible.value);
+const showInspector = computed(() => mobile.value ? mobileInspector.value : inspectorVisible.value);
+const page = computed(() => {
+  if (currentView.value === views.search) return "Search";
+  if (currentView.value === views.todos) return "Todos";
+  return currentView.value === views.note && noteTitle.value === null ? "New note" : "";
+});
+const azHref = constants.basePaths.search + "?" + new URLSearchParams({
+  term: "*", sortBy: String(constants.searchSortOptions.title), showHighlights: "false",
+}).toString();
+
+function toggleExplorer() {
+  if (mobile.value) {
+    mobileInspector.value = false;
+    mobileExplorer.value = !mobileExplorer.value;
+  } else explorerVisible.value = !explorerVisible.value;
+}
+
+function toggleInspector() {
+  if (mobile.value) {
+    mobileExplorer.value = false;
+    mobileInspector.value = !mobileInspector.value;
+  } else {
+    inspectorVisible.value = !inspectorVisible.value;
+    localStorage.setItem("inspectorVisible", String(inspectorVisible.value));
+  }
+}
+
 const minWidth = 160;
 const maxWidth = ref(Math.floor(window.innerWidth / 2));
 const storedWidth = Number(localStorage.getItem("explorerWidth"));
-const preferredWidth = ref(Number.isFinite(storedWidth) && storedWidth !== 0 ? storedWidth : 240);
+const preferredWidth = ref(Number.isFinite(storedWidth) && storedWidth !== 0 ? storedWidth : 215);
 const dragWidth = ref<number | null>(null);
 const explorerWidth = computed(() => clampWidth(dragWidth.value ?? preferredWidth.value));
 let drag: {id: number, x: number, width: number} | null = null;
 
 function updateMaxWidth() {
+  mobile.value = window.innerWidth < 851;
   maxWidth.value = Math.floor(window.innerWidth / 2);
 }
 
@@ -112,6 +148,9 @@ function focusSearchInput(): void {
 }
 
 function route(): void {
+  mobileExplorer.value = false;
+  mobileInspector.value = false;
+  openModalOpen.value = false;
   noteTitle.value = null;
   searchTerm.value = null;
   const path = window.location.pathname.split("/");
@@ -171,8 +210,19 @@ async function navigate(href: string, event?: Event, pop = false): Promise<void>
   if (previousTitle !== null && previousTitle !== "" && previousTitle === noteTitle.value) editor.value?.jumpToLocation();
 }
 
-function noteDeletedToast(): void {
-  toast("Note deleted ✓", {variant: "success"});
+function noteDeletedToast(title:string, content:string): void {
+  toast("Note deleted", {
+    timeout:10000,
+    undo:async () => {
+      try {
+        const restored = await saveNote(null, title, content);
+        if (title === "CONFIG") void refreshConfig();
+        await navigate(new Note(restored.title).href);
+      } catch {
+        toast("Could not restore the note. Check whether the name is already in use.", {variant:"danger"});
+      }
+    },
+  });
 }
 
 function search(term: string) {
@@ -185,13 +235,25 @@ function search(term: string) {
   }
 }
 
+function textSearch() {
+  mobileExplorer.value = false;
+  openModalOpen.value = false;
+  modalTerm.value = "";
+  searchModalOpen.value = true;
+}
+
+function openFiles() {
+  mobileExplorer.value = false;
+  searchModalOpen.value = false;
+  openModalOpen.value = true;
+}
+
 function openSearch(): void {
   if (([views.home, views.search] as number[]).includes(currentView.value)) {
     focusSearchInput();
     eventBus.emit("highlight-search-input");
   } else {
-    modalTerm.value = "";
-    searchModalOpen.value = true;
+    textSearch();
   }
 }
 
@@ -218,15 +280,20 @@ eventBus.on("navigate", (payload) => navigate(payload.href, payload.event));
 eventBus.on("unhandled-server-error", (payload) => unhandledServerErrorToast(payload.error));
 eventBus.on("update-note-title", (payload) => updateNoteTitle(payload.title));
 
-Mousetrap.bind("ctrl+/", () => {
-  openSearch();
-  return false;
-});
-
-Mousetrap.bind("ctrl+k", () => {
-  openModalOpen.value = true;
-  return false;
-});
+function handleShortcut(event: KeyboardEvent) {
+  if (event.key === "Escape" && mobile.value && !searchModalOpen.value && !openModalOpen.value) {
+    mobileExplorer.value = false;
+    mobileInspector.value = false;
+  }
+  if (!event.ctrlKey || event.shiftKey || event.altKey || event.metaKey || event.isComposing) return;
+  if (event.code !== "KeyK" && event.code !== "Slash") return;
+  if (document.body.classList.contains("modal-open") && !searchModalOpen.value && !openModalOpen.value) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (event.code === "KeyK") openFiles();
+  else if (openModalOpen.value) textSearch();
+  else openSearch();
+}
 
 const systemTheme = typeof window.matchMedia === "function"
   ? window.matchMedia("(prefers-color-scheme: dark)")
@@ -254,6 +321,7 @@ function onPopState(): void {
 }
 
 onMounted(() => {
+  window.addEventListener("keydown", handleShortcut, true);
   systemTheme?.addEventListener("change", applyTheme);
   refreshTimer = window.setInterval(refreshVisible, 15000);
   window.addEventListener("focus", refreshVisible);
@@ -270,47 +338,48 @@ onUnmounted(() => {
   eventBus.off("navigate");
   eventBus.off("unhandled-server-error");
   eventBus.off("update-note-title");
-  Mousetrap.unbind("ctrl+/");
-  Mousetrap.unbind("ctrl+k");
+  window.removeEventListener("keydown", handleShortcut, true);
 });
 </script>
 
 <template>
   <div class="d-flex flex-column h-100">
-    <!-- Search Modal -->
-    <Modal v-model="searchModalOpen" :hide-header="true" :hide-footer="true">
-      <SearchInput
-        :initial-value="modalTerm"
-        @search="modalTerm = $event"
-        @move="modalResults?.move($event)"
-        @open="modalResults?.openSelected()"
-      />
-      <SearchResults ref="modalResults" :search-term="modalTerm" modal class="mt-2 overflow-auto" style="max-height: 60vh" />
+    <Modal v-model="searchModalOpen" finder="text" hide-header hide-footer>
+      <div class="finder-input">
+        <SearchIcon />
+        <SearchInput compact placeholder="Search text across notes…" :initial-value="modalTerm"
+          @search="modalTerm = $event" @move="modalResults?.move($event)" @open="modalResults?.openSelected()" />
+      </div>
+      <SearchResults ref="modalResults" :search-term="modalTerm" modal />
+      <SearchKeys :count="modalResults?.count">
+        <button class="bttn tag" @click="navigate('/search?term=' + encodeURIComponent(modalTerm))">All results ↗</button>
+      </SearchKeys>
     </Modal>
-
-    <!-- Open Modal (Ctrl+K) -->
     <OpenModal v-if="openModalOpen" v-model="openModalOpen" />
 
-    <!-- Nav Bar -->
-    <NavBar
-      class="w-100 mb-5"
-      :show-logo="currentView !== views.home"
-      :explorer-visible="explorerVisible"
-      @toggle-explorer="explorerVisible = !explorerVisible"
-      :dark-theme="darkTheme"
-      @toggle-theme="toggleTheme()"
-    ></NavBar>
-
-    <!-- Main layout: sidebar + content -->
-    <div class="d-flex flex-row flex-grow-1 main-layout">
-      <aside
-        id="explorer"
-        class="sidebar d-none"
-        :class="{'d-md-block': explorerVisible && dragWidth !== 0}"
-        :style="{width: explorerWidth + 'px'}"
-        aria-label="Explorer"
-      >
+    <NavBar :page="page" :title="noteTitle" :explorer-visible="showExplorer" :inspector-visible="showInspector"
+      @toggle-explorer="toggleExplorer" @toggle-inspector="toggleInspector">
+      <div ref="actionsTarget" class="d-flex align-items-center gap-1"></div>
+    </NavBar>
+    <div class="d-flex flex-grow-1 main-layout">
+      <button v-if="mobile && (showExplorer || showInspector)" class="scrim" aria-label="Close sidebar"
+        @click="mobileExplorer = mobileInspector = false" />
+      <aside v-show="showExplorer && dragWidth !== 0" id="explorer" class="sidebar"
+        :style="{width: explorerWidth + 'px'}" aria-label="Explorer">
+        <nav class="shortcuts">
+          <a class="bttn" href="/" @click.prevent="navigate('/', $event)"><Icon name="house" /> Home</a>
+          <a class="bttn" href="/search" @click.prevent="navigate('/search', $event)"><Icon name="search" /> Search</a>
+          <button class="bttn" @click="openFiles"><SearchIcon file /> Open file <kbd>Ctrl K</kbd></button>
+          <button class="bttn" @click="textSearch"><SearchIcon /> Search text <kbd>Ctrl /</kbd></button>
+        </nav>
         <TreeExplorer :active-title="noteTitle" />
+        <div class="utilities">
+          <a class="bttn" :href="azHref" title="All notes" @click.prevent="navigate(azHref, $event)">A–Z</a>
+          <a class="bttn" href="/todos" @click.prevent="navigate('/todos', $event)"><Icon name="check2-square" /> Todos</a>
+          <button id="theme-button" class="bttn" title="Toggle theme" aria-label="Toggle theme" @click="toggleTheme">
+            <Icon :name="darkTheme ? 'sun' : 'moon'" />
+          </button>
+        </div>
         <div
           class="resize-handle"
           role="separator"
@@ -329,25 +398,14 @@ onUnmounted(() => {
         />
       </aside>
       <div class="main-content d-flex flex-column flex-grow-1">
-        <div
-          v-if="currentView === views.home || currentView === views.search"
-          class="d-flex flex-column flex-grow-1"
-          :class="currentView === views.home
-            ? 'home-view align-self-center justify-content-center align-items-center w-100'
-            : 'search-results-view'"
-        >
-          <Logo v-if="currentView === views.home" class="mb-3" />
-          <SearchInput
-            :initial-value="searchTerm ?? undefined"
-            :class="currentView === views.home ? 'search-input mb-4' : 'mb-1'"
-            @search="search"
-            @move="pageResults?.move($event)"
-            @open="pageResults?.openSelected()"
-          />
-          <div v-if="currentView === views.home">
-            <RecentlyModified class="recently-modified" :max-notes="5" />
+        <div v-if="currentView === views.home || currentView === views.search" class="page">
+          <div class="page-title">
+            <h1>{{ currentView === views.home ? "Overview" : "Search" }}</h1>
+            <SearchInput :initial-value="searchTerm ?? undefined" placeholder="Search all notes…"
+              @search="search" @move="pageResults?.move($event)" @open="pageResults?.openSelected()" />
           </div>
-          <SearchResults v-else ref="pageResults" :search-term="searchTerm" class="flex-grow-1" />
+          <RecentlyModified v-if="currentView === views.home" />
+          <SearchResults v-else ref="pageResults" :search-term="searchTerm" />
         </div>
 
         <!-- Todos -->
@@ -364,6 +422,9 @@ onUnmounted(() => {
           v-if="currentView === views.note"
           class="flex-grow-1"
           :title-to-load="noteTitle"
+          :show-inspector="showInspector"
+          :actions-target="actionsTarget"
+          @jump="mobileInspector = false"
           @note-deleted="noteDeletedToast"
         ></NoteViewerEditor>
       </div>
@@ -384,6 +445,10 @@ onUnmounted(() => {
 
 .sidebar {
   position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 0 8px;
+  background: var(--colour-background-tint);
   flex-shrink: 0;
   border-right: 1px solid var(--colour-border);
 }
@@ -407,24 +472,35 @@ onUnmounted(() => {
   min-height: 0;
 }
 
-.home-view {
-  max-width: 500px;
+.shortcuts {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--colour-border);
+  margin-bottom: 9px;
+  .bttn { width:100%; display:flex; align-items:center; gap:8px; padding:5px 8px; font-size:13px; }
+  kbd { margin-left:auto; }
 }
-
-.search-results-view {
-  max-width: 700px;
+.utilities {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  padding:5px 0;
+  border-top:1px solid var(--colour-border);
+  font-size:13px;
 }
-
-.todos-view {
-  max-width: 700px;
+.page, .todos-view { padding:14px 18px; overflow:auto; }
+.page-title {
+  display:flex;
+  align-items:center;
+  gap:20px;
+  margin-bottom:15px;
+  h1 { font-size:26px; font-weight:650; letter-spacing:-.7px; margin:0; }
+  form { max-width:450px; margin-left:auto; }
 }
-
-.search-input {
-  box-shadow: 0 0 20px var(--colour-shadow);
-}
-
-.recently-modified {
-  // Prevent UI from moving during load
-  min-height: 190px;
+.scrim { position:fixed; inset:36px 0 0; background:#0005; z-index:3; border:0; }
+@media (max-width:850px) {
+  .sidebar { position:fixed; inset:36px auto 0 0; width:min(270px,90vw) !important; z-index:4; }
+  .resize-handle { display:none; }
+  .page-title { flex-wrap:wrap; gap:10px; }
+  .page-title form { max-width:none; }
 }
 </style>

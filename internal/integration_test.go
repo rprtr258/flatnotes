@@ -93,6 +93,7 @@ func TestTagFiltersAndUnicodeHighlights(t *testing.T) {
 	res := searchNotes(t, a, "#дом #работа")
 	require.Len(t, res, 1)
 	require.ElementsMatch(t, []string{"дом", "работа"}, res[0].TagMatches)
+	require.Equal(t, []string{"go", "дом", "работа"}, res[0].Tags)
 	res = searchNotes(t, a, "привет #дом")
 	require.Len(t, res, 1)
 	require.NotNil(t, res[0].ContentHighlights)

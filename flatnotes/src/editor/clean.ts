@@ -10,12 +10,12 @@ import {frontmatterPlugin} from "./plugins/frontmatter.js";
 // All live-preview ("clean") editor plugins, in application order.
 export function cleanPlugins(): Extension[] {
   return [
+    frontmatterPlugin(),
     lineWrapperPlugin(),
     linkPlugin(),
     emphasisPlugin(),
     taskPlugin(),
     tablePlugin(),
     queryPlugin(),
-    frontmatterPlugin(),
   ];
 }

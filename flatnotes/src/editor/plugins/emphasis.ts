@@ -1,3 +1,4 @@
+import {frontmatterBlock} from "./frontmatter.js";
 import {Extension, EditorState} from "@codemirror/state";
 import {Decoration, DecorationSet} from "@codemirror/view";
 import {syntaxTree} from "@codemirror/language";
@@ -24,8 +25,11 @@ const MARK_NODE: Record<string, string> = {
 export function emphasisPlugin(): Extension {
   return decoratorStateField((state: EditorState): DecorationSet => {
     const decorations: { from: number, to: number, value: Decoration }[] = [];
+    const body = frontmatterBlock(state)?.body ?? 0;
     syntaxTree(state).iterate({
+      from: body,
       enter(node) {
+        if (node.from < body) return;
         const cls = MARK_CLASS[node.name];
         if (cls === undefined) return;
         if (isCursorInRange(state, node.from, node.to)) return;

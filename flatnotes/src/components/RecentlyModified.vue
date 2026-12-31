@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import {ref, onMounted} from "vue";
+import {computed,ref, onMounted} from "vue";
 import {eventBus} from "../eventBus.js";
+import Icon from "../ui/Icon.vue";
 import LoadingIndicator from "./LoadingIndicator.vue";
 import {SearchResult} from "../classes.js";
 import api from "../api.js";
@@ -9,6 +10,11 @@ import {SearchResultModel} from "../types.js";
 const props = defineProps<{ maxNotes?: number }>();
 
 const notes = ref<SearchResult[] | null>(null);
+const alphabetical = ref(false);
+const sorted = computed(() => {
+  const list = notes.value ?? [];
+  return alphabetical.value ? [...list].sort((a,b) => a.title.localeCompare(b.title)) : list;
+});
 const tags = ref<string[] | null>(null);
 const loadingFailed = ref(false);
 const loadingFailedMessage = ref("Failed to load notes");
@@ -27,7 +33,7 @@ function getNotes(): void {
     .then((response) => {
       notes.value = response.map(item => new SearchResult(item));
       if (notes.value.length === 0) {
-        loadingFailedMessage.value = "Click the 'New' button at the top of the page to add your first note";
+        loadingFailedMessage.value = "Click the 'New note' button at the top of the page to add your first note";
         loadingFailedIcon.value = "pencil";
         loadingFailed.value = true;
       }
@@ -74,46 +80,54 @@ onMounted(() => {
         :show-loader="false"
       />
     </div>
-    <!-- Notes Loaded -->
-    <div v-else
-      class="d-flex flex-row align-items-start"
-    >
-      <div
-        class="d-flex flex-column align-items-center"
-      >
-        <p class="mini-header mb-1">RECENTLY MODIFIED</p>
-        <a
-          v-for="note in notes"
-          :key="note.title"
-          class="bttn"
-          :href="note.href"
-          @click.prevent="openNote(note.href, $event)"
-          >{{ note.title }}</a
-        >
+    <template v-else>
+      <div class="tools">
+        <small>{{ sorted.length }} notes</small>
+        <details v-if="!tagsFailed && tags?.length">
+          <summary>Tags</summary>
+          <div class="tags">
+            <a v-for="tag in tags" :key="tag" class="tag" :href="'/search?term=' + encodeURIComponent('#' + tag)"
+              @click.prevent="openTag(tag, $event)">#{{ tag }}</a>
+          </div>
+        </details>
+        <button class="bttn ms-auto" @click="alphabetical = !alphabetical">
+          <Icon name="arrow-down-up" /> {{ alphabetical ? "By name" : "Last modified" }}
+        </button>
       </div>
-      <div class="d-flex flex-column align-items-center">
-        <p class="mini-header mb-1">TAGS</p>
-        <span v-if="tagsFailed">Failed to load tags</span>
-        <span v-else-if="tags?.length === 0">No tags</span>
-        <a
-          v-for="tag in tags"
-          :key="tag"
-          class="bttn"
-          :href="tag"
-          @click.prevent="openTag(tag, $event)"
-          >#{{ tag }}</a
-        >
-      </div>
-    </div>
+      <div class="file head"><span>Name</span><span>Folder</span><span>Tags</span><span>Modified</span></div>
+      <a v-for="note in sorted" :key="note.title" class="file" :href="note.href" @click.prevent="openNote(note.href, $event)">
+        <span>{{ note.name }}</span><span>{{ note.folder }}</span>
+        <span><span v-for="tag in note.tags" :key="tag" class="tag me-1">#{{ tag }}</span></span>
+        <time>{{ note.lastModifiedAsString }}</time>
+      </a>
+    </template>
   </div>
 </template>
 
-<style lang="scss" scoped>
-@use "../colours";
-
-.mini-header {
-  font-size: 12px;
-  font-weight: bold;
-  color: var(--colour-text-very-muted);
+<style scoped>
+.tools { display:flex; align-items:center; gap:15px; font-size:13px; margin-bottom:8px; }
+details { position:relative; }
+.tags {
+  display:flex; flex-wrap:wrap; gap:5px; background:var(--colour-background-elevated);
+  border:1px solid var(--colour-border); position:absolute; z-index:1; padding:10px;
+  max-height:40vh; overflow:auto; width:min(340px,60vw); border-radius:6px;
+}
+.file {
+  display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) 184px 132px; align-items:center;
+  gap:10px; padding:4px 9px; min-height:34px; border-bottom:1px solid var(--colour-border);
+  color:var(--colour-text-muted); text-decoration:none; font-size:13px;
+}
+.file > span { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.file > :last-child { text-align:right; font-size:12px; }
+.head { background:var(--colour-background-elevated); min-height:30px; border-radius:5px 5px 0 0; }
+a.file > :first-child { color:var(--colour-text); font-size:14px; font-weight:500; }
+a.file:hover { background:var(--colour-background-highlight); }
+@media(max-width:1000px){
+  .file { grid-template-columns:1fr 1fr 132px; }
+  .file > :nth-child(3) { display:none; }
+}
+@media(max-width:600px){
+  .file { grid-template-columns:1fr 118px; }
+  .file > :nth-child(2) { display:none; }
 }
 </style>

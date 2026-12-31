@@ -85,7 +85,7 @@ onUnmounted(() => {
   color: var(--colour-text);
 
   &::placeholder {
-    color: var(--colour-text-very-muted);
+    color: var(--colour-text-muted);
   }
 }
 
@@ -115,7 +115,7 @@ onUnmounted(() => {
   }
 
   &::placeholder {
-    color: var(--colour-text);
+    color: var(--colour-text-muted);
   }
 }
 </style>

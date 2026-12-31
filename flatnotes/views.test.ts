@@ -118,3 +118,20 @@ test("only folders with a physical or virtual index use a filled folder icon", a
   expect(icon("Work")).toBe("bi bi-folder");
   expect(icon(".meta")).toBe("bi bi-folder-symlink");
 });
+
+test.each(["input", "blurred", "keyup"])("Escape closes a modal (%s)", async scenario => {
+  const open = ref(true);
+  app = createApp(() => h(Modal, {
+    modelValue: open.value,
+    "onUpdate:modelValue": (value: boolean) => { open.value = value; },
+  }, () => h("input", {id: "modal-test"})));
+  app.mount(document.createElement("div"));
+  await Bun.sleep(0);
+  const input = document.querySelector<HTMLInputElement>("#modal-test");
+  if (input === null) throw new Error("Missing input");
+  input.focus();
+  if (scenario !== "input") input.blur();
+  const type = scenario === "keyup" ? "keyup" : "keydown";
+  document.activeElement?.dispatchEvent(new window.KeyboardEvent(type, {key:"Escape", bubbles:true}));
+  expect(open.value).toBe(false);
+});

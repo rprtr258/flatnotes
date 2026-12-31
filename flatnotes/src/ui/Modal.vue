@@ -6,6 +6,7 @@ const props = withDefaults(
     modelValue: boolean,
     title?: string,
     centered?: boolean,
+    finder?: "file" | "text",
     hideHeader?: boolean,
     hideFooter?: boolean,
     okTitle?: string,
@@ -31,12 +32,45 @@ const emit = defineEmits<{
 
 const dialogEl = ref<HTMLElement | null>(null);
 
+// A browser shortcut can blur the search input without delivering Escape.
+// Leave ordinary focus changes (clicks, Tab, switching windows) alone.
+let movingFocus = false;
+function allowFocusChange() {
+  movingFocus = true;
+  window.setTimeout(() => { movingFocus = false; }, 0);
+}
+
+function onFocusOut(event: FocusEvent) {
+  if (props.finder === undefined || movingFocus || event.relatedTarget !== null ||
+      !(event.target instanceof HTMLInputElement)) return;
+  queueMicrotask(() => {
+    if (dialogEl.value?.isConnected === true && document.hasFocus() && document.activeElement === document.body) {
+      onCancel();
+    }
+  });
+}
+
 watch(
   () => props.modelValue,
   (open, _, onCleanup) => {
     if (!open) return;
+    const previous = document.activeElement;
     document.body.classList.add("modal-open");
-    onCleanup(() => document.body.classList.remove("modal-open"));
+    // Focus can leave the dialog, and a shortcut may consume keydown while blurring the input.
+    function handleEscape(event: KeyboardEvent) {
+      if (event.isComposing || (event.key !== "Escape" && event.code !== "Escape")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      onCancel();
+    }
+    window.addEventListener("keydown", handleEscape, true);
+    window.addEventListener("keyup", handleEscape, true);
+    onCleanup(() => {
+      window.removeEventListener("keydown", handleEscape, true);
+      window.removeEventListener("keyup", handleEscape, true);
+      document.body.classList.remove("modal-open");
+      if (previous instanceof HTMLElement && previous.isConnected) previous.focus({preventScroll:true});
+    });
     nextTick(() => {
       const focusable = dialogEl.value?.querySelector<HTMLElement>(
         "input, button, textarea, select, [tabindex]:not([tabindex=\"-1\"])",
@@ -68,13 +102,15 @@ function onBackdrop(): void {
 
 <template>
   <Teleport to="body">
-    <div v-if="modelValue" class="fn-modal-backdrop" @click.self="onBackdrop">
+    <div v-if="modelValue" class="fn-modal-backdrop" :data-finder="finder" @click.self="onBackdrop">
       <div
         ref="dialogEl"
-        class="fn-modal-dialog"
+        class="fn-modal-dialog" role="dialog" aria-modal="true"
         :class="{ 'fn-modal-centered': centered }"
         tabindex="-1"
-        @keyup.esc="onCancel"
+        @mousedown.capture="allowFocusChange"
+        @keydown.tab.capture="allowFocusChange"
+        @focusout="onFocusOut"
       >
         <div class="fn-modal-content">
           <div v-if="!hideHeader" class="fn-modal-header">
@@ -174,5 +210,15 @@ function onBackdrop(): void {
   gap: 0.5rem;
   padding: 1rem;
   border-top: 1px solid var(--colour-border);
+}
+
+[data-finder] {
+  padding-top:10vh;
+  backdrop-filter:blur(3px);
+  background:#05050a85;
+  .fn-modal-dialog { margin:0 auto; align-self:flex-start; max-width:650px; }
+  &[data-finder="text"] .fn-modal-dialog { max-width:780px; }
+  .fn-modal-content { overflow:hidden; border-radius:12px; box-shadow:0 25px 100px #0007; }
+  .fn-modal-body { padding:0; }
 }
 </style>
