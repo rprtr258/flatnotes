@@ -26,7 +26,7 @@ Another key design principle is not to take your notes hostage. Your notes are j
 WildPaper rebuilds its search index and parsed Markdown cache from your files. You can add, edit and delete Markdown files outside of WildPaper while it is running.
 
 ## Features
-* Drop files onto a note to insert Markdown links at the drop position. PNG, JPEG, GIF, WebP and BMP images display inline. Files within the upload limit are stored in the shared `assets/` directory under `WILDPAPER_PATH`.
+* Drop files onto a note to insert Markdown links at the drop position. PNG, JPEG, GIF, WebP and BMP images display inline. Files within the upload limit are stored in the shared `assets/` directory in the notes directory.
 * Advanced search functionality.
 * Note "tagging" functionality.
 * Light/dark themes.
@@ -60,21 +60,22 @@ group by note
 
 Open `.meta/DOCTOR.md` to scan current files for broken links, unused attachments,
 invalid queries and other issues. The same checks and queries run offline using
-the application binary. Commands use `WILDPAPER_PATH` by default.
+the application binary. The server and both commands accept `--dir PATH` and default to `/data`.
 
 ```sh
+wildpaper --dir ./data
 wildpaper query 'from notes where tags like ".*project.*"' --dir ./data --format json
 wildpaper query 'from links where target = current.title' --dir ./data --note Books/Dune
-wildpaper check ./data
+wildpaper check --dir ./data
 ```
 
 External HTTP(S) checks send requests to linked sites. To allow them, set
 `WILDPAPER_ALLOW_EXTERNAL_CHECKS=1` in the process environment and add
 `doctor: {externalLinks: true}` to a configuration block. Start a check manually
-from DOCTOR or run `wildpaper check --external ./data`.
+from DOCTOR or run `wildpaper check --external --dir ./data`.
 
 ## Getting Started
-This build has no authentication. Anyone with access can upload files and read, edit and delete notes. Keep the service on a trusted network or restrict access through a reverse proxy. The notes directory is configured with `WILDPAPER_PATH` (default `/data`).
+This build has no authentication. Anyone with access can upload files and read, edit and delete notes. Keep the service on a trusted network or restrict access through a reverse proxy.
 
 ### Using Docker
 ```shell

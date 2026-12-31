@@ -1,18 +1,11 @@
 package config
 
-import "os"
+import "flag"
 
 type Config struct {
 	DataPath string
 }
 
-func New() Config {
-	path := os.Getenv("WILDPAPER_PATH")
-	if path == "" {
-		path = "/data"
-	}
-
-	return Config{
-		DataPath: path,
-	}
+func DirFlag(flags *flag.FlagSet) *string {
+	return flags.String("dir", "/data", "data directory")
 }

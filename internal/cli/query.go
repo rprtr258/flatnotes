@@ -21,7 +21,7 @@ func Query(ctx context.Context, args []string, out, stderr io.Writer) error {
 	}
 	flags := flag.NewFlagSet("query", flag.ContinueOnError)
 	flags.SetOutput(stderr)
-	dir := flags.String("dir", config.New().DataPath, "data directory")
+	dir := config.DirFlag(flags)
 	title := flags.String("note", "", "current note title")
 	format := flags.String("format", "text", "text or json")
 	if err := flags.Parse(args[1:]); err != nil {
