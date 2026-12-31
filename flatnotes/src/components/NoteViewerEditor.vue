@@ -65,7 +65,11 @@ function dirty(): boolean {
 function scheduleSave(): void {
   if (discarded || deleting) return;
   window.clearTimeout(timer);
-  window.onbeforeunload = () => true;
+  window.onbeforeunload = (event) => {
+    if (!dirty() && !inFlight) return;
+    event.preventDefault();
+    event.returnValue = true;
+  };
   timer = window.setTimeout(() => void flush(false), 1000);
 }
 
@@ -106,7 +110,7 @@ async function flush(leaving = true): Promise<boolean> {
     if (!inFlight) {
       const title = titleInput.value.trim();
       if (!title) {
-        if (leaving) toast("Give the note a title or press Cancel to discard it.", { variant: "danger" });
+        if (leaving) toast("Give the note a title to save it.", { variant: "danger" });
         return false;
       }
       inFlight = save(currentNote.value!, title, markdownEditor.value!.getContent())
@@ -121,25 +125,13 @@ async function flush(leaving = true): Promise<boolean> {
   window.onbeforeunload = null;
   return true;
 }
-defineExpose({ flush });
+defineExpose({ flush, get deleting() { return deleting; } });
 
 function closeNote(): void {
   discarded = true;
   window.clearTimeout(timer);
   window.onbeforeunload = null;
   eventBus.emit("navigate", { href: constants.basePaths.home });
-}
-
-async function confirmCancelNote(): Promise<void> {
-  window.clearTimeout(timer);
-  if (inFlight) await inFlight;
-  if (!dirty() || await msgBoxConfirm("Close the note without saving your changes?", {
-    title: "Confirm Closure", okVariant: "warning",
-  })) {
-    closeNote();
-  } else {
-    scheduleSave();
-  }
 }
 
 async function deleteNote(): Promise<void> {
@@ -205,11 +197,6 @@ onBeforeUnmount(() => {
             @click="deleteNote"
           >
             <Icon name="trash" /> Delete
-          </button>
-
-          <!-- Cancel -->
-          <button type="button" class="bttn" @click="confirmCancelNote">
-            <Icon name="arrow-return-left" /> Cancel
           </button>
         </div>
       </div>

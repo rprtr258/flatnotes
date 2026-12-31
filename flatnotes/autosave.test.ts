@@ -2,7 +2,6 @@ import {afterEach, beforeEach, expect, test} from "bun:test";
 import {browser} from "./vue-test-setup";
 import {createApp} from "vue";
 import App from "./src/components/App.vue";
-import {resolveConfirm} from "./src/composables/useModal";
 import {eventBus} from "./src/eventBus";
 
 const settle = () => Bun.sleep(0);
@@ -10,13 +9,16 @@ let app: ReturnType<typeof createApp>;
 let pending: ReturnType<typeof Promise.withResolvers<Response>>;
 let writes: { path: string; body: { newContent: string } }[];
 const originalFetch = globalThis.fetch;
+const originalConfirm = window.confirm;
 const note = (title: string, content: string) => Response.json({ title, content, lastModified: 1 });
 
 beforeEach(async () => {
   history.replaceState(null, "", "/note/A");
+  window.confirm = () => false;
   writes = [];
   pending = Promise.withResolvers<Response>();
   globalThis.fetch = async (path, options) => {
+    if (String(path).startsWith("/api/search") || path === "/api/tags") return Response.json([]);
     if (options.method === "GET") return note(String(path).split("/").pop()!, "original");
     writes.push({ path, body: JSON.parse(options.body) });
     return pending.promise;
@@ -28,6 +30,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  window.confirm = originalConfirm;
   app.unmount();
   globalThis.fetch = originalFetch;
 });
@@ -125,12 +128,25 @@ test("back navigation waits for save and stays on the draft on failure", async (
   expect(document.querySelector("textarea")!.value).toBe("draft");
 });
 
-test("explicit discard cancels autosave", async () => {
+test("leaving an untitled draft requires confirmation", async () => {
+  eventBus.emit("navigate", { href: "/new" });
+  await settle();
   edit("discard");
-  document.querySelector<HTMLButtonElement>("button:last-child")!.click();
-  resolveConfirm(true);
+  eventBus.emit("navigate", { href: "/" });
+  await settle();
+  expect(location.pathname).toBe("/new");
+  window.confirm = () => true;
+  eventBus.emit("navigate", { href: "/" });
   await settle();
   expect(location.pathname).toBe("/");
   expect(writes).toHaveLength(0);
   expect(window.onbeforeunload).toBeNull();
+});
+
+test("beforeunload warns only while edits are pending", () => {
+  edit("draft");
+  const unloading = () => window.dispatchEvent(new browser.Event("beforeunload", { cancelable: true }));
+  expect(unloading()).toBe(false);
+  edit("original");
+  expect(unloading()).toBe(true);
 });
